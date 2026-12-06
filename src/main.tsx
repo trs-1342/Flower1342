@@ -1,21 +1,513 @@
-import React,{useEffect,useRef,useState} from 'react';import{createRoot}from'react-dom/client';import Scene,{type Settings} from './Scene';import {modes} from './flowers';import {soundscape} from './audio';import './style.css';
-const defaults={density:240,intensity:88,speed:1};
-const icons={sound:'M3 9v6h4l5 4V5L7 9H3m12 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12',mute:'M3 9v6h4l5 4V5L7 9H3m12 1 6 6m0-6-6 6',download:'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4',reset:'M3 12a9 9 0 1 1 3 7M3 12V5m0 7h7',code:'m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18',pause:'M9 5v14m6-14v14',play:'m8 5 12 7-12 7z',settings:'M4 7h16M4 12h16M4 17h16M8 5v4m8 1v4m-5 1v4',flower:'M12 12c-7 1-9-6-4-7 3-1 4 3 4 7Zm0 0c-1-7 6-9 7-4 1 3-3 4-7 4Zm0 0c7-1 9 6 4 7-3 1-4-3-4-7Zm0 0c1 7-6 9-7 4-1-3 3-4 7-4Z'};
-function Icon({name}:{name:keyof typeof icons}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]}/></svg>}
-function App(){const [mode,setMode]=useState('rose'),[settings,setSettings]=useState<Settings>(defaults),[paused,setPaused]=useState(false),[audio,setAudio]=useState(false),[editor,setEditor]=useState(false),[adjust,setAdjust]=useState(false),[code,setCode]=useState(JSON.stringify(defaults,null,2)),[codeError,setCodeError]=useState(''),[note,setNote]=useState('');const stopAudio=useRef<null|(()=>void)>(null),exportRef=useRef(()=>{}),resetRef=useRef(()=>{});const active=modes.find(x=>x.id===mode)!;
- useEffect(()=>()=>stopAudio.current?.(),[]);
- const change=(key:keyof Settings,value:number)=>{const next={...settings,[key]:value};setSettings(next);setCode(JSON.stringify(next,null,2));setCodeError('')};
- function apply(){try{const s=JSON.parse(code);if(!Number.isFinite(s.density)||s.density<40||s.density>600||!Number.isFinite(s.intensity)||s.intensity<15||s.intensity>100||!Number.isFinite(s.speed)||s.speed<0||s.speed>3)throw Error();setSettings({density:Math.round(s.density),intensity:s.intensity,speed:s.speed});setCodeError('');setNote('Parameters applied.')}catch{setCodeError('Use density 40–600, intensity 15–100, speed 0–3.')}}
- function toggleAudio(){if(audio){stopAudio.current?.();stopAudio.current=null;setAudio(false)}else{try{stopAudio.current=soundscape();setAudio(true)}catch{setNote('Audio is not available in this browser.')}}}
- return <main style={{'--bloom':active.color} as React.CSSProperties}>
- <header><div className="brand"><div className="brandmark"><Icon name="flower"/></div><div><strong>flower<span>1342</span></strong><small> A GARDEN IN THE DARK</small></div></div><div className="top-actions"><button className="icon-button" onClick={toggleAudio} aria-label={audio?'Mute sound':'Play original ambient music'} aria-pressed={audio}><Icon name={audio?'sound':'mute'}/></button><button className={'icon-button '+(editor?'selected':'')} onClick={()=>setEditor(!editor)} aria-label="Toggle code editor" aria-expanded={editor}><Icon name="code"/></button></div></header>
- <section className="intro"><div className="eyebrow"><span/> DIGITAL HERBARIUM / 001—007</div><h1>Everything blooms<br/> <em>in its own time.</em></h1><p>Mathematics can be beautiful, too.</p></section>
- <section className={'studio '+(editor?'with-editor':'')}>
- {editor&&<aside className="editor"><div className="panel-title"><span><Icon name="code"/> PARAMETERS.JSON</span><button onClick={()=>setEditor(false)} aria-label="Close editor">×</button></div><p>Edit the numbers. Watch the garden change.</p><textarea aria-label="Editable scene parameters JSON" value={code} onChange={e=>setCode(e.target.value)} spellCheck={false}/><button className="apply" onClick={apply}>Apply parameters ↗</button>{codeError&&<p role="alert" className="error">{codeError}</p>}<div className="editor-foot">PROCEDURAL GEOMETRY · NO ASSETS</div></aside>}
- <div className="viewer"><div className="view-top"><div><div className="specimen">SPECIMEN {String(modes.indexOf(active)+1).padStart(2,'0')} <span>/ 07</span></div><h2>{active.name}</h2></div><button className="icon-button" onClick={()=>{exportRef.current();setNote('PNG saved if downloads are enabled.')}} aria-label="Export PNG"><Icon name="download"/></button></div><Scene mode={mode} settings={settings} paused={paused} exportRef={exportRef} resetRef={resetRef}/>
- <div className="view-bottom"><div><div className="hint">DRAG TO ORBIT · PINCH TO ZOOM</div><div className="meaning">“{active.meaning}”</div></div><div className="view-actions"><button className="icon-button" aria-label={paused?'Resume rotation':'Pause rotation'} onClick={()=>setPaused(!paused)}><Icon name={paused?'play':'pause'}/></button><button className="icon-button" aria-label="Reset camera" onClick={()=>resetRef.current()}><Icon name="reset"/></button></div></div></div>
- </section>
- <section className="species"><div className="section-title"><span>CHOOSE A BLOOM</span><span>0{modes.indexOf(active)+1} / 07</span></div><div className="flower-list">{modes.map(f=><button key={f.id} aria-pressed={f.id===mode} className={mode===f.id?'active':''} onClick={()=>setMode(f.id)}><span className="swatch" style={{background:f.color}}/><span>{f.name}</span></button>)}</div></section>
- <section className="adjust"><button className="adjust-toggle" onClick={()=>setAdjust(!adjust)} aria-expanded={adjust}><span><Icon name="settings"/> Fine-tune your garden</span><span>{adjust?'−':'+'}</span></button>{adjust&&<div className="sliders">{([['density','Point density',40,600,20],['intensity','Light intensity',15,100,1],['speed','Rotation speed',0,3,.1]] as const).map(([key,label,min,max,step])=><label key={key}><span>{label}<b>{settings[key]}{key==='intensity'?'%':key==='speed'?'×':''}</b></span><input type="range" min={min} max={max} step={step} value={settings[key]} onChange={e=>change(key,Number(e.target.value))}/></label>)}<button className="text-button" onClick={()=>{setSettings(defaults);setCode(JSON.stringify(defaults,null,2))}}>Restore defaults</button></div>}</section>
- <footer><span>MADE OF LIGHT, LOGIC & TIME.</span><span>1342 — A LITTLE REMINDER TO GROW.</span></footer><div className="sr-only" role="status">{note}</div></main>}
-createRoot(document.getElementById('root')!).render(<App/>);
+import React, { useState, useRef, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { Stage, limit } from "./Stage";
+import { list } from "./botany";
+import { melody } from "./music";
+import { classic } from "./edition";
+import "./style.css";
+const styles = ["thread", "natural", "crystal"],
+  papers = ["ink", "cream", "blush"],
+  shapes = ["ticket", "soft", "square"];
+const base = {
+  flower: classic ? "rose" : "lotus",
+  lang: "tr",
+  style: classic ? "thread" : "natural",
+  paper: "ink",
+  shape: "ticket",
+  font: "serif",
+  name: "",
+  note: "",
+  detail: 1,
+  light: 1,
+  speed: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.65,
+  zoom: 1,
+};
+type S = typeof base;
+const ranges = {
+  detail: [0.7, 1.4],
+  light: [0.5, 1.6],
+  speed: [0, 2],
+  zoom: [0.58, 2.65],
+};
+function read(): S {
+  const p = new URLSearchParams(location.hash.slice(1, 4001)),
+    s = { ...base };
+  const id = location.pathname.split("/")[2];
+  if (list.some((f) => f[0] === id)) s.flower = id;
+  for (const [key, valid] of Object.entries({
+    style: styles,
+    lang: ["tr", "en"],
+    paper: papers,
+    shape: shapes,
+    font: ["serif", "sans"],
+  })) {
+    const x = p.get(key);
+    if (x && valid.includes(x)) Object.assign(s, { [key]: x });
+  }
+  for (const [key, [a, b]] of Object.entries(ranges)) {
+    const n = Number(p.get(key));
+    if (p.has(key) && Number.isFinite(n))
+      Object.assign(s, { [key]: Math.max(a, Math.min(b, n)) });
+  }
+  s.name = (p.get("name") || "").slice(0, 36);
+  s.note = (p.get("note") || "").slice(0, 80);
+  return s;
+}
+function href(s: S) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(s))
+    if (k !== "flower" && v !== "")
+      p.set(k, String(typeof v === "number" ? +v.toFixed(2) : v));
+  return location.origin + "/f/" + s.flower + "/#" + p;
+}
+const paths = {
+  music: "M9 16V6l10-2v10 M9 16c0 4-6 5-6 2s6-4 6-2 M19 14c0 4-6 5-6 2s6-4 6-2",
+  share: "M12 15V2m-4 4 4-4 4 4M6 10H4v11h16V10h-2",
+  tune: "M3 8h7m4 0h7M3 16h12m4 0h2M10 5v6m6 2v6",
+  card: "M2 5h20v14H2z M3 6l9 7 9-7",
+  layers: "m2 9 10-6 10 6-10 6z M3 15l9 5 9-5",
+  left: "m14 6-6 6 6 6",
+  right: "m10 6 6 6-6 6",
+  pause: "M9 5v14m6-14v14",
+};
+function I({ k }: { k: keyof typeof paths }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[k]} />
+    </svg>
+  );
+}
+function Mark() {
+  return (
+    <svg
+      width="31"
+      height="31"
+      viewBox="-18 -18 36 36"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth=".8"
+      aria-hidden="true"
+    >
+      {Array.from({ length: 12 }, (_, i) => (
+        <ellipse
+          key={i}
+          cy="-7"
+          rx="4.1"
+          ry="9"
+          transform={"rotate(" + i * 30 + ")"}
+        />
+      ))}
+    </svg>
+  );
+}
+function App() {
+  const [s, S] = useState(read),
+    [panel, P] = useState(""),
+    [playing, A] = useState(false),
+    [msg, M] = useState(""),
+    [json, J] = useState("");
+  const audio = useRef<HTMLAudioElement>(null),
+    save = useRef(() => {}),
+    rotate = useRef(() => {}),
+    t = (a: string, b: string) => (s.lang === "tr" ? a : b),
+    idx = list.findIndex((f) => f[0] === s.flower),
+    f = list[idx],
+    title = t(f[1], f[2]),
+    num = String(idx + 1).padStart(2, "0"),
+    change = (x: Partial<S>) => S((v) => ({ ...v, ...x })),
+    choose = (n: number) =>
+      change({ flower: list[(n + list.length) % list.length][0], zoom: 1 }),
+    toggle = (x: string) => P(panel === x ? "" : x),
+    styleNames = [
+      t("Işık İpliği", "Filament"),
+      t("Botanik", "Botanical"),
+      t("Kristal", "Crystal"),
+    ];
+  useEffect(() => {
+    document.documentElement.lang = s.lang;
+    document.title = title + " · Flower1342";
+    const timer = setTimeout(() => {
+      if (
+        location.pathname !== "/" ||
+        JSON.stringify(s) !== JSON.stringify(base)
+      )
+        history.replaceState(null, "", href(s));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [s]);
+  useEffect(() => {
+    const back = () => S(read()),
+      resize = () =>
+        document.documentElement.style.setProperty(
+          "--height",
+          (window.visualViewport?.height ?? innerHeight) + "px",
+        );
+    window.addEventListener("hashchange", back);
+    window.addEventListener("popstate", back);
+    window.visualViewport?.addEventListener("resize", resize);
+    resize();
+    return () => {
+      window.removeEventListener("popstate", back);
+      window.removeEventListener("hashchange", back);
+      window.visualViewport?.removeEventListener("resize", resize);
+    };
+  }, []);
+  useEffect(() => {
+    const h = setTimeout(() => M(""), 3500);
+    return () => clearTimeout(h);
+  }, [msg]);
+  const error = () =>
+    M(t("Ses başlatılamadı. Tekrar dokun.", "Playback failed. Tap again."));
+  function play() {
+    const a = audio.current!;
+    if (!a.paused) {
+      a.pause();
+      return;
+    }
+    try {
+      if (!a.src || a.error) a.src = melody();
+      a.play().catch(error);
+    } catch {
+      error();
+    }
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(href(s));
+      M(t("Bağlantı kopyalandı", "Link copied"));
+    } catch {
+      P("share");
+      M(t("Bağlantıyı seçip kopyala", "Select and copy the link"));
+    }
+  }
+  async function share() {
+    if (!navigator.share) {
+      P("share");
+      return;
+    }
+    try {
+      await navigator.share({ title, url: href(s) });
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") P("share");
+    }
+  }
+  const fields = (
+    k: "paper" | "shape" | "font",
+    label: string,
+    values: string[],
+    names: string[],
+  ) => (
+    <label>
+      {label}
+      <select value={s[k]} onChange={(e) => change({ [k]: e.target.value })}>
+        {values.map((v, i) => (
+          <option key={v} value={v}>
+            {names[i]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const labels: Record<string, string> = {
+    layers: t("Görünüm", "Material"),
+    card: t("Kart", "Card"),
+    tune: t("Ayarlar", "Settings"),
+    flowers: t("Koleksiyon", "Collection"),
+    share: t("Bağlantı", "Link"),
+  };
+  return (
+    <main
+      className={(panel ? "open " : "") + (classic ? "classic" : "")}
+      style={{ "--accent": f[4] } as React.CSSProperties}
+    >
+      <audio
+        ref={audio}
+        loop
+        onPlaying={() => A(true)}
+        onPause={() => A(false)}
+        onError={() => {
+          A(false);
+          error();
+        }}
+      />
+      <header>
+        <div className="brand">
+          <Mark />
+          Flower<i>1342</i>
+        </div>
+        <div className="tools">
+          <button
+            onClick={() => change({ lang: t("en", "tr") })}
+            aria-label={t("Switch to English", "Türkçeye geç")}
+          >
+            {s.lang.toUpperCase()}
+          </button>
+          <button
+            aria-pressed={playing}
+            aria-label={
+              playing
+                ? t("Müziği durdur", "Pause music")
+                : t("Müziği aç", "Play music")
+            }
+            onClick={play}
+          >
+            <I k={playing ? "pause" : "music"} />
+          </button>
+          <button className="share" onClick={share}>
+            <I k="share" />
+            {t("Paylaş", "Share")}
+          </button>
+        </div>
+      </header>
+      <div className="folio">
+        <span>
+          <b /> {t("CANLI HERBARYUM", "LIVING HERBARIUM")}
+        </span>
+        <span>FIG. {num} / 11</span>
+      </div>
+      <section className="plate">
+        <Stage
+          v={s}
+          onZoom={(z) => change({ zoom: z })}
+          label={title}
+          save={save}
+          rotate={rotate}
+        />
+        <div className="marks" />
+        <span className="signature">{styleNames[styles.indexOf(s.style)]}</span>
+        <span className="scale">{s.zoom.toFixed(1)}×</span>
+      </section>
+      <div className="navigator">
+        <button
+          aria-label={t("Önceki çiçek", "Previous flower")}
+          onClick={() => choose(idx - 1)}
+        >
+          <I k="left" />
+        </button>
+        <button
+          className="name"
+          onClick={() => toggle("flowers")}
+          aria-expanded={panel === "flowers"}
+        >
+          <strong>{title}</strong>
+          <em>{f[3]}</em>
+        </button>
+        <button
+          aria-label={t("Sonraki çiçek", "Next flower")}
+          onClick={() => choose(idx + 1)}
+        >
+          <I k="right" />
+        </button>
+      </div>
+      {(!panel || panel === "card" || s.name || s.note) && (
+        <button
+          className={"dedication " + s.paper + " " + s.shape + " " + s.font}
+          onClick={() => toggle("card")}
+        >
+          <div>
+            <small>{t("İTHAF KARTI", "DEDICATION")}</small>
+            <strong dir="auto">
+              {s.name ||
+                (!s.note
+                  ? t("Bu çiçek kimin için?", "Who is this flower for?")
+                  : "")}
+            </strong>
+            {s.note && <span dir="auto">{s.note}</span>}
+          </div>
+          <aside>
+            <Mark />
+            <small>F · {num}</small>
+          </aside>
+        </button>
+      )}
+      {panel && (
+        <section key={panel} className="panel">
+          <div className="pt">
+            <small>{labels[panel]}</small>
+            <button aria-label={t("Kapat", "Close")} onClick={() => P("")}>
+              ×
+            </button>
+          </div>
+          {panel === "flowers" && (
+            <div className="options">
+              {list.map((x, i) => (
+                <button
+                  key={x[0]}
+                  aria-pressed={idx === i}
+                  onClick={() => {
+                    choose(i);
+                    P("");
+                  }}
+                >
+                  {t(x[1], x[2])}
+                </button>
+              ))}
+            </div>
+          )}
+          {panel === "layers" && (
+            <div className="options">
+              {styles.map((x, i) => (
+                <button
+                  key={x}
+                  aria-pressed={s.style === x}
+                  onClick={() => change({ style: x })}
+                >
+                  {styleNames[i]}
+                </button>
+              ))}
+            </div>
+          )}
+          {panel === "card" && (
+            <>
+              <input
+                aria-label={t("İsim", "Name")}
+                placeholder={t("İsim", "Name")}
+                maxLength={36}
+                value={s.name}
+                onChange={(e) => change({ name: e.target.value })}
+              />
+              <input
+                aria-label={t("Not", "Note")}
+                placeholder={t("Kısa bir not…", "A little note…")}
+                maxLength={80}
+                value={s.note}
+                onChange={(e) => change({ note: e.target.value })}
+              />
+              <div className="fields">
+                {fields("paper", t("Kâğıt", "Paper"), papers, [
+                  t("Gece", "Night"),
+                  t("Krem", "Ivory"),
+                  t("Gül", "Blush"),
+                ])}
+                {fields("shape", t("Biçim", "Shape"), shapes, [
+                  t("Bilet", "Ticket"),
+                  t("Oval", "Oval"),
+                  t("Köşeli", "Square"),
+                ])}
+                {fields(
+                  "font",
+                  t("Yazı", "Type"),
+                  ["serif", "sans"],
+                  ["Serif", "Sans"],
+                )}
+              </div>
+              <p>
+                {t(
+                  "Bağlantıyı alan herkes kartını okuyabilir.",
+                  "Anyone with the link can read your card.",
+                )}
+              </p>
+            </>
+          )}
+          {panel === "tune" && (
+            <>
+              {(["zoom", "light", "speed", "detail"] as const).map((k, i) => (
+                <label className="range" key={k}>
+                  {
+                    [
+                      t("Ölçek", "Zoom"),
+                      t("Işık", "Light"),
+                      t("Dönüş", "Spin"),
+                      t("Detay", "Detail"),
+                    ][i]
+                  }
+                  <input
+                    type="range"
+                    min={ranges[k][0]}
+                    max={ranges[k][1]}
+                    step={k === "zoom" ? 0.01 : 0.05}
+                    value={s[k]}
+                    onChange={(e) => change({ [k]: +e.target.value })}
+                  />
+                  {s[k].toFixed(2)}
+                </label>
+              ))}
+              <div className="options">
+                <button
+                  onClick={() => {
+                    rotate.current();
+                    change({ zoom: 1 });
+                  }}
+                >
+                  {t("Ortala", "Center")}
+                </button>
+                <button onClick={() => save.current()}>PNG ↓</button>
+                <button onClick={copy}>
+                  {t("Linki kopyala", "Copy link")}
+                </button>
+              </div>
+              <details
+                onToggle={() =>
+                  J(
+                    JSON.stringify({
+                      detail: s.detail,
+                      speed: s.speed,
+                      light: s.light,
+                      zoom: s.zoom,
+                    }),
+                  )
+                }
+              >
+                <summary>JSON</summary>
+                <textarea
+                  aria-label="JSON"
+                  value={json}
+                  onChange={(e) => J(e.target.value)}
+                />
+                <button
+                  onClick={() => {
+                    try {
+                      const x = JSON.parse(json),
+                        patch: Partial<S> = {};
+                      for (const [k, [a, b]] of Object.entries(ranges)) {
+                        if (!Number.isFinite(x[k]) || x[k] < a || x[k] > b)
+                          throw Error();
+                        Object.assign(patch, { [k]: x[k] });
+                      }
+                      change(patch);
+                    } catch {
+                      M(t("Değerleri kontrol et", "Check the values"));
+                    }
+                  }}
+                >
+                  {t("Uygula", "Apply")}
+                </button>
+              </details>
+            </>
+          )}
+          {panel === "share" && (
+            <>
+              <input
+                readOnly
+                aria-label={labels.share}
+                value={href(s)}
+                onFocus={(e) => e.target.select()}
+              />
+              <button onClick={copy}>{t("Kopyala", "Copy")}</button>
+            </>
+          )}
+        </section>
+      )}
+      <nav>
+        {(["layers", "card", "tune"] as const).map((k) => (
+          <button key={k} aria-expanded={panel === k} onClick={() => toggle(k)}>
+            <I k={k} />
+            {labels[k]}
+          </button>
+        ))}
+      </nav>
+      {msg && <output role="status">{msg}</output>}
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

@@ -1,13 +1,6 @@
 # Flower1342
-A mobile-first digital herbarium made from mathematics, light and time.
+TR / EN. Ten procedural flowers and a bouquet, three materials, native audio playback and editable dedication cards. Use npm ci then npm run dev, or npm run build and serve dist. No keys or database.
 
-## Run locally
-```sh
-npm install
-npm run dev
-```
-`npm run build` builds into `dist/`. No environment variables or API keys are required.
+Tap the specimen title to open the collection. Drag to orbit, pinch or scroll to zoom, or use Settings. Set spin to zero to pause. Music starts with a tap. PNG exports the flower. Share carries settings and card text in the fragment. Anyone receiving the URL can read the card. Social previews use a fixed botanical portrait per species. On other hosts set VERCEL_PROJECT_PRODUCTION_URL to the production hostname at build time for previews.
 
-Six original procedural flowers and a mixed bouquet, OrbitControls, adjustable point density, light intensity and rotation speed, JSON parameter editor, PNG export, and an optional original ambient soundscape. Audio starts only after an explicit tap. You can replace the audio implementation with a track you have rights to use.
-
-The Vite production build can be deployed to Vercel. Point counts are bounded, geometries are disposed on change, pixel ratio is capped, rendering pauses in hidden tabs, and reduced-motion preferences are respected. Performance depends on device GPU.
+The main branch opens on a botanical lotus. Classic opens on the original filament rose and retains the original point generators for the original collection. original-v1 tags the untouched first release. To restore both branches from the included bundle run git clone -b main flower1342.bundle garden, then git -C garden switch classic.
