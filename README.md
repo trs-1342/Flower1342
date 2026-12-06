@@ -1,5 +1,5 @@
 # Flower1342
-TR / EN. Twelve procedural flowers and a bouquet, six materials, native audio playback and editable dedication cards. Use npm ci then npm run dev, or npm run build and serve dist. No keys or database.
+TR / EN. Fourteen procedural flowers and a bouquet, six materials, native audio playback and editable dedication cards. Use npm ci then npm run dev, or npm run build and serve dist. No keys or database.
 
 Tap the specimen title to open the collection. Drag to orbit, pinch or scroll to zoom, or use Settings. Set spin to zero to pause. Music starts with a tap. PNG exports the flower. Share carries settings and card text in the fragment. Anyone receiving the URL can read the card. Social previews use a fixed botanical portrait per species. On other hosts set VERCEL_PROJECT_PRODUCTION_URL to the production hostname at build time for previews.
 

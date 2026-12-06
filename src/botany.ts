@@ -20,9 +20,11 @@ export const list = [
     "Lycoris radiata",
     "#fb5261",
   ],
-  ["lily", "Zambak", "Lily", "Lilium", "#ffd5b7"],
+  ["lily", "Zambak (Lilyum)", "Lily", "Lilium", "#ffd5b7"],
   ["black-rose", "Siyah Gül", "Black Rose", "Rosa · Nocturne", "#51334e"],
   ["dahlia", "Yıldız Çiçeği", "Dahlia", "Dahlia pinnata", "#ff9862"],
+  ["violet", "Menekşe", "Violet", "Viola odorata", "#9873e6"],
+  ["daisy", "Papatya", "Daisy", "Leucanthemum vulgare", "#fff1d8"],
   ["mixed", "Kır Buketi", "Mixed Bouquet", "Florilegium", "#ebafbc"],
 ];
 export type V = [number, number, number];
@@ -302,6 +304,50 @@ export function grow(id: string, quality: number, length = 1): Mesh {
         }
         break;
       }
+      case "violet": {
+        // Two upright petals, two wings and a veined landing petal.
+        for (const [a, r, w, col] of [
+          [-2.07, 0.94, 0.31, "#8354d5"],
+          [-1.03, 0.91, 0.32, "#9565eb"],
+          [-0.04, 0.79, 0.31, "#ac87fa"],
+          [3.18, 0.81, 0.31, "#9c78ec"],
+          [1.57, 0.82, 0.42, "#b491fc"],
+        ] as const) {
+          const first = m.p.length;
+          blade(top, a, r, 0.19, w, -0.08, col, 0.03, 0.42, 0.025);
+          for (let j = first; j < m.p.length; j++) {
+            const t = Math.floor((j - first) / (W + 1)) / N,
+              u = ((j - first) % (W + 1)) / W;
+            const throat = Math.max(0, 1 - t * 2.45),
+              vein =
+                (a > 0 || a === -0.04) &&
+                t < 0.58 &&
+                Math.cos((u - 0.5) * 25) > 0.8
+                  ? 0.57
+                  : 1;
+            m.c[j] = m.c[j].map(
+              (v) => (v * (1 - throat) + 0.98 * throat) * vein,
+            ) as V;
+          }
+        }
+        bead([0, 0.42, 0], 0.072, gold);
+        break;
+      }
+      case "daisy":
+        ring(top, 21, 1.02, -0.08, 0.087, 0.1, "#fff9ec", 0, 0.03, 0.39, 0.04);
+        for (let j = 0; j < 90; j++) {
+          const r = 0.235 * Math.sqrt(j / 90);
+          bead(
+            [
+              r * cos(j * 2.4),
+              0.44 + 0.1 * (1 - (r / 0.24) ** 2),
+              r * sin(j * 2.4),
+            ],
+            0.032,
+            j % 3 ? "#ffd343" : "#f5a629",
+          );
+        }
+        break;
       case "spider":
         ring(top, 16, 0.78, 0.09, 0.061, 0.48, hex, 0, 0.25);
         ring(top, 27, 1.22, 0.75, 0.012, -0.31, "#ff697c");
@@ -313,6 +359,16 @@ export function grow(id: string, quality: number, length = 1): Mesh {
           bead([0.29 * cos(j), 1.24, 0.29 * sin(j)], 0.053, "#cf7a38");
         }
         break;
+    }
+    if (key === "violet" || key === "daisy") {
+      const a = key === "violet" ? 1.18 : 0.79;
+      for (let j = head; j < m.p.length; j++) {
+        const p = m.p[j],
+          y = p[1] - 0.36,
+          z = p[2];
+        p[1] = 0.36 + y * cos(a) - z * sin(a);
+        p[2] = y * sin(a) + z * cos(a);
+      }
     }
     const pivot = 0.36 * scale + oy,
       ext = (length - 1) * 1.7;
