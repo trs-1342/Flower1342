@@ -1,8 +1,14 @@
+import { finish, finishes } from "./finish";
+import { classic } from "./edition";
+import { modes } from "./flowers";
 import { useEffect, useRef } from "react";
 import * as T from "three";
 import { grow, type Mesh } from "./botany";
 export type View = {
   flower: string;
+  length: number;
+  replay: number;
+  focus: boolean;
   style: string;
   detail: number;
   light: number;
@@ -131,16 +137,52 @@ export function Stage({
         group.remove(o);
       }
     }
+    let start = 0,
+      run = "",
+      animating = false,
+      was = false,
+      extension = 0,
+      positions = new Float32Array(0);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     function build(s: View) {
       clear();
       m = grow(
         s.flower,
         (gl ? 1 : 0.58) * s.detail * (s.style === "crystal" ? 0.6 : 1),
+        1 + extension / 1.7,
       );
       if (oldflower !== s.flower) {
         rotate.current();
         oldflower = s.flower;
       }
+      const old =
+        classic &&
+        s.style === "thread" &&
+        extension === 0 &&
+        modes.find((x) => x.id === s.flower);
+      if (old) {
+        const b = old.plant(Math.round(240 * s.detail)),
+          all = [...b.points, ...b.lines];
+        m = {
+          p: all.map((x) => x.p),
+          c: all.map(
+            (x) =>
+              [1, 3, 5].map((i) => parseInt(x.c.slice(i, i + 2), 16) / 255) as [
+                number,
+                number,
+                number,
+              ],
+          ),
+          bud: all.map(({ p: [x, y, z] }) => [
+            x * 0.13,
+            y > 0.35 ? 0.35 + 0.45 * Math.hypot(x, z) + 0.32 * (y - 0.35) : y,
+            z * 0.13,
+          ]),
+          f: [],
+          w: b.lines.map((_, i) => b.points.length + i),
+        };
+      }
+      positions = new Float32Array(m.p.flat());
       if (!gl) return;
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.Float32BufferAttribute(m.p.flat(), 3));
@@ -183,25 +225,66 @@ export function Stage({
         group.add(
           new T.Mesh(
             g,
-            new T.MeshPhongMaterial({
-              vertexColors: true,
-              side: T.DoubleSide,
-              flatShading: s.style === "crystal",
-              shininess: s.style === "crystal" ? 75 : 18,
-              specular: s.style === "crystal" ? 0xc4b5dc : 0x382b30,
-            }),
+            finishes.includes(s.style)
+              ? finish(s.style)
+              : new T.MeshPhongMaterial({
+                  vertexColors: true,
+                  side: T.DoubleSide,
+                  flatShading: s.style === "crystal",
+                  shininess: s.style === "crystal" ? 75 : 18,
+                  specular: s.style === "crystal" ? 0xc4b5dc : 0x382b30,
+                }),
           ),
         );
       }
     }
     function draw() {
       const s = state.current,
-        k = s.flower + s.style + s.detail;
+        length =
+          s.length +
+          (s.focus ? Math.min(0.65, Math.max(0, h / w - 1.3) * 0.6) : 0),
+        k = [s.flower, s.style, s.detail, length].join("/");
+      extension = (length - 1) * 1.7;
+      const id = s.flower + s.replay;
+      if (id !== run) {
+        start = performance.now();
+        run = id;
+      }
+      const t = reduced.matches
+          ? 1
+          : Math.min(1, (performance.now() - start) / 2450),
+        ease = (x: number) => {
+          x = Math.max(0, Math.min(1, x));
+          return x * x * (3 - 2 * x);
+        };
+      animating = t < 1;
       if (key !== k) {
         build(s);
         key = k;
       }
-      const unit = Math.min(w / 2.91, h / 3.65) * s.zoom;
+      if (animating || was) {
+        const stalk = 0.045 + 0.955 * ease(t / 0.6),
+          root = -1.65 - extension / 2;
+        for (let j = 0; j < m.p.length; j++) {
+          const a = m.bud[j],
+            b = m.p[j],
+            open = ease((t - 0.25 - 0.09 * Math.max(0, b[1])) / 0.54);
+          for (let i = 0; i < 3; i++) {
+            const v = a[i] + (b[i] - a[i]) * (t >= 1 ? 1 : open);
+            positions[j * 3 + i] =
+              i === 1 ? root + (v - root) * stalk : v * stalk;
+          }
+        }
+        for (const child of group.children as T.Mesh[]) {
+          const attr = child.geometry.getAttribute("position");
+          attr.array.set(positions);
+          attr.needsUpdate = true;
+          child.frustumCulled = false;
+        }
+      }
+      was = animating;
+      const unit =
+        Math.min(w / (s.focus ? 2.72 : 2.91), h / (3.65 + extension)) * s.zoom;
       canvas.style.filter = "brightness(" + s.light + ")";
       group.rotation.set(tilt, az, 0, "XYZ");
       if (gl) {
@@ -215,12 +298,27 @@ export function Stage({
         ctx.clearRect(0, 0, w, h);
         const mat = new T.Matrix4().makeRotationFromEuler(group.rotation),
           v = new T.Vector3(),
-          q = m.p.map((p) => {
-            v.set(...p).applyMatrix4(mat);
+          q = m.p.map((p, j) => {
+            v.fromArray(positions, j * 3).applyMatrix4(mat);
             return [w / 2 + unit * v.x, h / 2 - unit * v.y, v.z];
           });
         const col = (i: number, b = 1) =>
-          "rgb(" + m.c[i].map((x) => Math.round(x * b * 255)).join(",") + ")";
+          "rgb(" +
+          (s.style === "opal"
+            ? [0.66 + 0.25 * Math.sin(m.p[i][0] * 6), 0.78, 0.87]
+            : s.style === "porcelain"
+              ? Math.sin(m.p[i][1] * 13 + m.p[i][0] * 6) > 0.72
+                ? [0.14, 0.28, 0.6]
+                : [0.96, 0.88, 0.73]
+              : s.style === "nebula"
+                ? i % 51 === 0
+                  ? [1, 1, 1]
+                  : [0.47, 0.26, 0.71]
+                : m.c[i]
+          )
+            .map((x) => Math.round(x * b * 255))
+            .join(",") +
+          ")";
         if (s.style === "thread") {
           ctx.lineWidth = 0.65;
           for (let j = 0; j < m.w.length; j += 2) {
@@ -279,7 +377,7 @@ export function Stage({
         az += s.speed * 0.16 * dt;
         dirty = true;
       }
-      if (dirty || now !== prev) {
+      if (animating || dirty || now !== prev) {
         draw();
         dirty = false;
         prev = now;

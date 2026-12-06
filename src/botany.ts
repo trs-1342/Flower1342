@@ -21,14 +21,16 @@ export const list = [
     "#fb5261",
   ],
   ["lily", "Zambak", "Lily", "Lilium", "#ffd5b7"],
+  ["black-rose", "Siyah Gül", "Black Rose", "Rosa · Nocturne", "#51334e"],
+  ["dahlia", "Yıldız Çiçeği", "Dahlia", "Dahlia pinnata", "#ff9862"],
   ["mixed", "Kır Buketi", "Mixed Bouquet", "Florilegium", "#ebafbc"],
 ];
 export type V = [number, number, number];
-export type Mesh = { p: V[]; c: V[]; f: number[]; w: number[] };
+export type Mesh = { p: V[]; bud: V[]; c: V[]; f: number[]; w: number[] };
 const { sin, cos, pow, PI } = Math,
   tau = 2 * PI;
-export function grow(id: string, quality: number): Mesh {
-  const m: Mesh = { p: [], c: [], f: [], w: [] };
+export function grow(id: string, quality: number, length = 1): Mesh {
+  const m: Mesh = { bud: [], p: [], c: [], f: [], w: [] };
   function plant(key: string, ox = 0, oy = 0, oz = 0, scale = 1) {
     const hex = list.find((x) => x[0] === key)![4],
       green = "#79a582",
@@ -36,6 +38,8 @@ export function grow(id: string, quality: number): Mesh {
     const tiny = scale < 1 || ["lavender", "hydrangea"].includes(key);
     const N = Math.round((tiny ? 6 : 14) * quality),
       W = Math.max(4, 2 * Math.round((tiny ? 2 : 6) * quality));
+    const begin = m.p.length,
+      foliage = new Map<number, V>();
     let serial = 0;
     function patch(
       color: string,
@@ -104,11 +108,25 @@ export function grow(id: string, quality: number): Mesh {
         18,
         6,
       );
-      for (const [t, a] of [
-        [0.22, 3.4],
-        [0.47, 0.16],
-      ])
-        blade(at(t), a, 0.67, 0.44, 0.15, 0.12, green);
+      for (const [t, a, b] of [
+        [0.22, 3.4, 1],
+        [0.47, 0.16, 1],
+        [0.34, 1.2, (length - 1) * 3],
+        [0.6, 3.75, (length - 1.23) * 3],
+        [0.13, -0.42, (length - 1.48) * 3],
+      ]) {
+        if (b <= 0) continue;
+        const k = Math.min(1, b),
+          o = at(t),
+          start = m.p.length;
+        blade(o, a, 0.67 * k, 0.44 * k, 0.15 * k, 0.12 * k, green);
+        for (let j = start; j < m.p.length; j++)
+          foliage.set(j, [
+            o[0] * scale + ox,
+            o[1] * scale + oy,
+            o[2] * scale + oz,
+          ]);
+      }
     }
     function ring(
       o: V,
@@ -152,6 +170,7 @@ export function grow(id: string, quality: number): Mesh {
       );
     }
     if (key !== "lavender") stalk(top);
+    const head = m.p.length;
     switch (key) {
       case "lotus":
         for (let l = 0; l < 4; l++)
@@ -167,6 +186,38 @@ export function grow(id: string, quality: number): Mesh {
             0.12,
           );
         bead([0, 0.58, 0], 0.15, gold);
+        break;
+      case "dahlia":
+        for (let l = 0; l < 7; l++)
+          ring(
+            [0, 0.39 + l * 0.05, 0],
+            19 - l * 2,
+            1.09 - l * 0.159,
+            -0.14 + l * 0.096,
+            0.139 - l * 0.009,
+            0.15,
+            l < 3 ? "#ec795e" : l < 5 ? "#ffa855" : "#ffd98e",
+            l * 0.42,
+            0.08,
+            0.77,
+            0.25,
+          );
+        break;
+      case "black-rose":
+        for (let l = 0; l < 6; l++)
+          ring(
+            [0, 0.34 + l * 0.028, 0],
+            8 - l,
+            0.97 - l * 0.18,
+            0.36 + l * 0.095,
+            0.46 - l * 0.071,
+            0.26,
+            l % 2 ? "#130e17" : "#261927",
+            l * 0.77,
+            0.15,
+            0.34,
+            0.9,
+          );
         break;
       case "rose":
         for (let l = 0; l < 5; l++)
@@ -262,6 +313,34 @@ export function grow(id: string, quality: number): Mesh {
           bead([0.29 * cos(j), 1.24, 0.29 * sin(j)], 0.053, "#cf7a38");
         }
         break;
+    }
+    const pivot = 0.36 * scale + oy,
+      ext = (length - 1) * 1.7;
+    for (let j = begin; j < m.p.length; j++) {
+      const p = m.p[j],
+        leaf = foliage.get(j),
+        isHead = j >= head && (key !== "lavender" || p[1] > pivot);
+      const o = leaf ?? [ox, pivot, oz],
+        r = Math.hypot(p[0] - o[0], p[2] - o[2]);
+      const shift =
+        ext *
+        ((isHead
+          ? 1
+          : Math.max(
+              0,
+              Math.min(1, ((leaf?.[1] ?? p[1]) + 1.65) / (pivot + 1.65)),
+            )) -
+          0.5);
+      m.bud.push(
+        leaf || isHead
+          ? [
+              o[0] + (p[0] - o[0]) * 0.12,
+              o[1] + 0.47 * r + 0.32 * (p[1] - o[1]) + shift,
+              o[2] + (p[2] - o[2]) * 0.12,
+            ]
+          : [p[0], p[1] + shift, p[2]],
+      );
+      p[1] += shift;
     }
   }
   if (id === "mixed")

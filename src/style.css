@@ -344,3 +344,81 @@ main:has(input:focus) .folio {
 main:has(input:focus) header {
   min-height: 43px;
 }
+.isolate {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #151b18b8;
+  border: 1px solid #ffffff26;
+  border-radius: 50%;
+  z-index: 2;
+}
+main.focus {
+  max-width: none;
+  padding: 0;
+}
+.focus > :not(.plate):not(audio),
+.focus .plate > :not(.stage):not(.isolate) {
+  display: none;
+}
+.focus .isolate {
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+}
+.focus .plate {
+  min-height: 0;
+}
+.dedication:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.dedication.letter {
+  color: #473831;
+  background: repeating-linear-gradient(0deg, #f3e5cc 0 22px, #dfd0b8 23px);
+  border-left: 5px double #b0594d;
+}
+.letter aside {
+  color: ivory;
+  background: #8e3935;
+  border: 3px double #b86051;
+  border-radius: 50%;
+  padding: 6px;
+}
+.letter aside small {
+  display: none;
+}
+.dedication.atlas {
+  background:
+    radial-gradient(
+      circle at 85% 50%,
+      transparent 27px,
+      #a3916466 28px,
+      transparent 29px
+    ),
+    radial-gradient(1px 1px at 8px 9px, #bea982 65%, transparent) 0 0/39px 31px,
+    linear-gradient(120deg, #192239, #363451);
+  color: #ffedcb;
+  border-color: #928265;
+}
+.atlas aside {
+  border: 0;
+}
+.dedication.arch {
+  color: #213e30;
+  background: #dbe4cb;
+  border: 4px double #657c61;
+  flex-direction: row-reverse;
+  justify-content: start;
+}
+.arch aside {
+  border: 1px solid #627764;
+  border-radius: 30px 30px 0 0;
+  padding: 6px;
+}
+nav button > span {
+  font-size: 21px;
+}

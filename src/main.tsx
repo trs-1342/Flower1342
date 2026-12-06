@@ -5,8 +5,8 @@ import { list } from "./botany";
 import { melody } from "./music";
 import { classic } from "./edition";
 import "./style.css";
-const styles = ["thread", "natural", "crystal"],
-  papers = ["ink", "cream", "blush"],
+const styles = ["thread", "natural", "crystal", "opal", "porcelain", "nebula"],
+  papers = ["ink", "cream", "blush", "letter", "atlas", "arch"],
   shapes = ["ticket", "soft", "square"];
 const base = {
   flower: classic ? "rose" : "lotus",
@@ -20,10 +20,12 @@ const base = {
   detail: 1,
   light: 1,
   speed: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.65,
+  length: 1,
   zoom: 1,
 };
 type S = typeof base;
 const ranges = {
+  length: [0.65, 2.1],
   detail: [0.7, 1.4],
   light: [0.5, 1.6],
   speed: [0, 2],
@@ -53,8 +55,9 @@ function read(): S {
   s.note = (p.get("note") || "").slice(0, 80);
   return s;
 }
-function href(s: S) {
+function href(s: S, gift = true) {
   const p = new URLSearchParams();
+  if (!gift) p.set("draft", "1");
   for (const [k, v] of Object.entries(s))
     if (k !== "flower" && v !== "")
       p.set(k, String(typeof v === "number" ? +v.toFixed(2) : v));
@@ -112,6 +115,13 @@ function Mark() {
 }
 function App() {
   const [s, S] = useState(read),
+    [focus, F] = useState(false),
+    [replay, R] = useState(0),
+    [received, L] = useState(
+      () =>
+        !new URLSearchParams(location.hash.slice(1)).has("draft") &&
+        !!(s.name.trim() || s.note.trim()),
+    ),
     [panel, P] = useState(""),
     [playing, A] = useState(false),
     [msg, M] = useState(""),
@@ -132,7 +142,17 @@ function App() {
       t("Işık İpliği", "Filament"),
       t("Botanik", "Botanical"),
       t("Kristal", "Crystal"),
+      t("Opal", "Opal"),
+      t("Çini", "Porcelain"),
+      t("Bulutsu", "Nebula"),
     ];
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") F(false);
+    };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
   useEffect(() => {
     document.documentElement.lang = s.lang;
     document.title = title + " · Flower1342";
@@ -141,12 +161,17 @@ function App() {
         location.pathname !== "/" ||
         JSON.stringify(s) !== JSON.stringify(base)
       )
-        history.replaceState(null, "", href(s));
+        history.replaceState(null, "", href(s, received));
     }, 250);
     return () => clearTimeout(timer);
   }, [s]);
   useEffect(() => {
-    const back = () => S(read()),
+    const back = () => {
+        const r = read();
+        S(r);
+        L(!!(r.name.trim() || r.note.trim()));
+        P("");
+      },
       resize = () =>
         document.documentElement.style.setProperty(
           "--height",
@@ -227,8 +252,16 @@ function App() {
   };
   return (
     <main
-      className={(panel ? "open " : "") + (classic ? "classic" : "")}
-      style={{ "--accent": f[4] } as React.CSSProperties}
+      className={
+        (focus ? "focus " : "") +
+        (panel ? "open " : "") +
+        (classic ? "classic" : "")
+      }
+      style={
+        {
+          "--accent": s.flower === "black-rose" ? "#c49bb6" : f[4],
+        } as React.CSSProperties
+      }
     >
       <audio
         ref={audio}
@@ -273,16 +306,43 @@ function App() {
         <span>
           <b /> {t("CANLI HERBARYUM", "LIVING HERBARIUM")}
         </span>
-        <span>FIG. {num} / 11</span>
+        <span>
+          FIG. {num} / {list.length}
+        </span>
       </div>
       <section className="plate">
         <Stage
-          v={s}
+          v={{ ...s, focus, replay }}
           onZoom={(z) => change({ zoom: z })}
           label={title}
           save={save}
           rotate={rotate}
         />
+        <button
+          className="isolate"
+          aria-label={
+            focus ? t("Odaktan çık", "Exit focus") : t("Odaklan", "Focus")
+          }
+          aria-pressed={focus}
+          onClick={() => {F(!focus);if(!focus)R(r=>r+1)}}
+        >
+          <svg
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d={
+                focus
+                  ? "M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"
+                  : "M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"
+              }
+            />
+          </svg>
+        </button>
         <div className="marks" />
         <span className="signature">{styleNames[styles.indexOf(s.style)]}</span>
         <span className="scale">{s.zoom.toFixed(1)}×</span>
@@ -309,9 +369,10 @@ function App() {
           <I k="right" />
         </button>
       </div>
-      {(!panel || panel === "card" || s.name || s.note) && (
+      {(s.name.trim() || s.note.trim()) && (
         <button
           className={"dedication " + s.paper + " " + s.shape + " " + s.font}
+          disabled={received}
           onClick={() => toggle("card")}
         >
           <div>
@@ -388,6 +449,9 @@ function App() {
                   t("Gece", "Night"),
                   t("Krem", "Ivory"),
                   t("Gül", "Blush"),
+                  t("Mektup", "Letter"),
+                  t("Yıldız Haritası", "Star Atlas"),
+                  t("Herbaryum", "Herbarium"),
                 ])}
                 {fields("shape", t("Biçim", "Shape"), shapes, [
                   t("Bilet", "Ticket"),
@@ -401,6 +465,14 @@ function App() {
                   ["Serif", "Sans"],
                 )}
               </div>
+              <button
+                onClick={() => {
+                  change({ name: "", note: "" });
+                  P("");
+                }}
+              >
+                {t("Kartı kaldır", "Remove card")}
+              </button>
               <p>
                 {t(
                   "Bağlantıyı alan herkes kartını okuyabilir.",
@@ -411,27 +483,39 @@ function App() {
           )}
           {panel === "tune" && (
             <>
-              {(["zoom", "light", "speed", "detail"] as const).map((k, i) => (
-                <label className="range" key={k}>
-                  {
-                    [
-                      t("Ölçek", "Zoom"),
-                      t("Işık", "Light"),
-                      t("Dönüş", "Spin"),
-                      t("Detay", "Detail"),
-                    ][i]
-                  }
-                  <input
-                    type="range"
-                    min={ranges[k][0]}
-                    max={ranges[k][1]}
-                    step={k === "zoom" ? 0.01 : 0.05}
-                    value={s[k]}
-                    onChange={(e) => change({ [k]: +e.target.value })}
-                  />
-                  {s[k].toFixed(2)}
-                </label>
-              ))}
+              {!received && (
+                <div className="options">
+                  <button onClick={() => P("card")}>
+                    {s.name || s.note
+                      ? t("Kartı düzenle", "Edit card")
+                      : t("Kart ekle", "Add card")}
+                  </button>
+                </div>
+              )}
+              {(["length", "zoom", "light", "speed", "detail"] as const).map(
+                (k, i) => (
+                  <label className="range" key={k}>
+                    {
+                      [
+                        t("Sap boyu", "Stem"),
+                        t("Ölçek", "Zoom"),
+                        t("Işık", "Light"),
+                        t("Dönüş", "Spin"),
+                        t("Detay", "Detail"),
+                      ][i]
+                    }
+                    <input
+                      type="range"
+                      min={ranges[k][0]}
+                      max={ranges[k][1]}
+                      step={k === "zoom" ? 0.01 : 0.05}
+                      value={s[k]}
+                      onChange={(e) => change({ [k]: +e.target.value })}
+                    />
+                    {s[k].toFixed(2)}
+                  </label>
+                ),
+              )}
               <div className="options">
                 <button
                   onClick={() => {
@@ -450,6 +534,7 @@ function App() {
                 onToggle={() =>
                   J(
                     JSON.stringify({
+                      length: s.length,
                       detail: s.detail,
                       speed: s.speed,
                       light: s.light,
@@ -499,12 +584,16 @@ function App() {
         </section>
       )}
       <nav>
-        {(["layers", "card", "tune"] as const).map((k) => (
+        {(["layers", "tune"] as const).map((k) => (
           <button key={k} aria-expanded={panel === k} onClick={() => toggle(k)}>
             <I k={k} />
             {labels[k]}
           </button>
         ))}
+        <button onClick={() => R((r) => r + 1)}>
+          <span aria-hidden="true">↻</span>
+          {t("Büyüt", "Bloom")}
+        </button>
       </nav>
       {msg && <output role="status">{msg}</output>}
     </main>
