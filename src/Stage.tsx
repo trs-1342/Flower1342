@@ -1,3 +1,4 @@
+import { meadow, Breeze } from "./meadow";
 import { finish, finishes } from "./finish";
 import { classic } from "./edition";
 import { modes } from "./flowers";
@@ -6,6 +7,10 @@ import * as T from "three";
 import { grow, type Mesh } from "./botany";
 export type View = {
   flower: string;
+  wind: number;
+  grass: number;
+  pixels: number;
+  motion: number;
   length: number;
   replay: number;
   focus: boolean;
@@ -116,17 +121,33 @@ export function Stage({
       tilt = 0.33;
       dirty = true;
     };
+    const breeze = new Breeze();
+    let grassStart = Infinity,
+      buffer = "";
+    function size(s: View) {
+      const px = s.style === "pixel",
+        scale = px
+          ? [48, 80, 128, 240, 480, 2048][s.pixels - 1] / Math.max(w, h)
+          : dpr;
+      const cw = Math.max(1, Math.round(w * scale)),
+        ch = Math.max(1, Math.round(h * scale)),
+        id = cw + ":" + ch;
+      canvas.style.imageRendering = px ? "pixelated" : "auto";
+      if (id !== buffer) {
+        if (gl) {
+          gl.setPixelRatio(1);
+          gl.setSize(cw, ch, false);
+        } else {
+          canvas.width = cw;
+          canvas.height = ch;
+        }
+        buffer = id;
+      }
+      ctx?.setTransform(cw / w, 0, 0, ch / h, 0, 0);
+    }
     const ro = new ResizeObserver(() => {
       w = Math.max(1, el.clientWidth);
       h = Math.max(1, el.clientHeight);
-      if (gl) {
-        gl.setPixelRatio(dpr);
-        gl.setSize(w, h, false);
-      } else {
-        canvas.width = w * dpr;
-        canvas.height = h * dpr;
-        ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
       dirty = true;
     });
     ro.observe(el);
@@ -182,6 +203,8 @@ export function Stage({
           w: b.lines.map((_, i) => b.points.length + i),
         };
       }
+      grassStart = m.p.length;
+      if (s.grass) meadow(m, -1.65 - extension / 2);
       positions = new Float32Array(m.p.flat());
       if (!gl) return;
       const g = new T.BufferGeometry();
@@ -225,15 +248,22 @@ export function Stage({
         group.add(
           new T.Mesh(
             g,
-            finishes.includes(s.style)
-              ? finish(s.style)
-              : new T.MeshPhongMaterial({
-                  vertexColors: true,
-                  side: T.DoubleSide,
-                  flatShading: s.style === "crystal",
-                  shininess: s.style === "crystal" ? 75 : 18,
-                  specular: s.style === "crystal" ? 0xc4b5dc : 0x382b30,
-                }),
+            s.style === "normal"
+              ? new T.MeshNormalMaterial({ side: T.DoubleSide })
+              : ["toon", "pixel"].includes(s.style)
+                ? new T.MeshToonMaterial({
+                    side: T.DoubleSide,
+                    vertexColors: true,
+                  })
+                : finishes.includes(s.style)
+                  ? finish(s.style)
+                  : new T.MeshPhongMaterial({
+                      vertexColors: true,
+                      side: T.DoubleSide,
+                      flatShading: s.style === "crystal",
+                      shininess: s.style === "crystal" ? 75 : 18,
+                      specular: s.style === "crystal" ? 0xc4b5dc : 0x382b30,
+                    }),
           ),
         );
       }
@@ -243,7 +273,8 @@ export function Stage({
         length =
           s.length +
           (s.focus ? Math.min(0.65, Math.max(0, h / w - 1.3) * 0.6) : 0),
-        k = [s.flower, s.style, s.detail, length].join("/");
+        k = [s.flower, s.style, s.detail, length, s.grass].join("/");
+      size(s);
       extension = (length - 1) * 1.7;
       const id = s.flower + s.replay;
       if (id !== run) {
@@ -262,17 +293,39 @@ export function Stage({
         build(s);
         key = k;
       }
-      if (animating || was) {
+      const bend = breeze.angle,
+        moving = animating || bend !== 0;
+      if (moving || was) {
         const stalk = 0.045 + 0.955 * ease(t / 0.6),
           root = -1.65 - extension / 2;
         for (let j = 0; j < m.p.length; j++) {
           const a = m.bud[j],
             b = m.p[j],
-            open = ease((t - 0.25 - 0.09 * Math.max(0, b[1])) / 0.54);
+            open =
+              s.motion === 2
+                ? ease((t - 0.16 - 0.31 * Math.hypot(b[0], b[2])) / 0.43)
+                : ease((t - 0.25 - 0.09 * Math.max(0, b[1])) / 0.54);
           for (let i = 0; i < 3; i++) {
             const v = a[i] + (b[i] - a[i]) * (t >= 1 ? 1 : open);
             positions[j * 3 + i] =
               i === 1 ? root + (v - root) * stalk : v * stalk;
+          }
+          const k = j * 3,
+            dy = Math.max(0, positions[k + 1] - root),
+            grass = j >= grassStart;
+          if (s.motion === 1 && animating) {
+            const theta = (1 - ease(t)) * dy * 2.4,
+              x = positions[k],
+              z = positions[k + 2];
+            positions[k] = x * Math.cos(theta) - z * Math.sin(theta);
+            positions[k + 2] = x * Math.sin(theta) + z * Math.cos(theta);
+          }
+          if (bend) {
+            const deflection =
+              bend * dy * (grass ? dy * 3.4 : dy / (5 + extension));
+            positions[k] += deflection * Math.cos(az);
+            positions[k + 2] += deflection * Math.sin(az);
+            positions[k + 1] -= (deflection * deflection) / (2 * dy + 0.001);
           }
         }
         for (const child of group.children as T.Mesh[]) {
@@ -282,7 +335,7 @@ export function Stage({
           child.frustumCulled = false;
         }
       }
-      was = animating;
+      was = moving;
       const unit =
         Math.min(w / (s.focus ? 2.72 : 2.91), h / (3.65 + extension)) * s.zoom;
       canvas.style.filter = "brightness(" + s.light + ")";
@@ -304,17 +357,25 @@ export function Stage({
           });
         const col = (i: number, b = 1) =>
           "rgb(" +
-          (s.style === "opal"
-            ? [0.66 + 0.25 * Math.sin(m.p[i][0] * 6), 0.78, 0.87]
-            : s.style === "porcelain"
-              ? Math.sin(m.p[i][1] * 13 + m.p[i][0] * 6) > 0.72
-                ? [0.14, 0.28, 0.6]
-                : [0.96, 0.88, 0.73]
-              : s.style === "nebula"
-                ? i % 51 === 0
-                  ? [1, 1, 1]
-                  : [0.47, 0.26, 0.71]
-                : m.c[i]
+          (s.style === "normal"
+            ? [
+                0.5 + 0.33 * Math.sin(m.p[i][0] * 4),
+                0.5 + 0.33 * Math.cos(m.p[i][2] * 5),
+                0.95,
+              ]
+            : s.style === "toon" || s.style === "pixel"
+              ? m.c[i].map((x) => Math.round(x * 5) / 5)
+              : s.style === "opal"
+                ? [0.66 + 0.25 * Math.sin(m.p[i][0] * 6), 0.78, 0.87]
+                : s.style === "porcelain"
+                  ? Math.sin(m.p[i][1] * 13 + m.p[i][0] * 6) > 0.72
+                    ? [0.14, 0.28, 0.6]
+                    : [0.96, 0.88, 0.73]
+                  : s.style === "nebula"
+                    ? i % 51 === 0
+                      ? [1, 1, 1]
+                      : [0.47, 0.26, 0.71]
+                    : m.c[i]
           )
             .map((x) => Math.round(x * b * 255))
             .join(",") +
@@ -377,6 +438,8 @@ export function Stage({
         az += s.speed * 0.16 * dt;
         dirty = true;
       }
+      breeze.step(dt, reduced.matches ? 0 : s.wind);
+      if (breeze.angle || was) dirty = true;
       if (animating || dirty || now !== prev) {
         draw();
         dirty = false;

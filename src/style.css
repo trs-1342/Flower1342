@@ -422,3 +422,137 @@ main.focus {
 nav button > span {
   font-size: 21px;
 }
+.desk {
+  display: contents;
+}
+.shelf {
+  display: none;
+}
+.share {
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+}
+.panel > label {
+  display: block;
+  margin-top: 12px;
+}
+.panel > label.range {
+  display: grid;
+}
+.panel small {
+  letter-spacing: 0.6px;
+}
+.panel a {
+  color: var(--accent);
+}
+.dedication aside b {
+  font: 32px Georgia;
+}
+.confetti {
+  background:
+    radial-gradient(ellipse 2px 3px at 8px 8px, #b576a5 90%, transparent) 0
+      0/33px 15px repeat-x,
+    linear-gradient(110deg, #fff0ce, #fed3b4);
+  color: #573227;
+  padding-top: 18px;
+}
+.rings {
+  background:
+    radial-gradient(
+      circle at 92% 120%,
+      transparent 54px,
+      #d5bb7677 55px,
+      transparent 57px
+    ),
+    radial-gradient(
+      circle at 83% 125%,
+      transparent 45px,
+      #d5bb7677 46px,
+      transparent 48px
+    ),
+    #183e37;
+  color: #ffedc2;
+  border-color: #bda674;
+}
+.heart {
+  background: linear-gradient(150deg, #78223f, #ad4059);
+  color: #fff0e7;
+  border: 3px double #ecadac;
+}
+@media (min-width: 720px) {
+  main:not(.focus) {
+    max-width: none;
+    padding: 0 clamp(20px, 3vw, 60px) 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 30vw, 400px);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: clamp(20px, 4vw, 70px);
+  }
+  header {
+    grid-column: 1/-1;
+  }
+  .folio {
+    grid-area: 2/1;
+  }
+  .plate {
+    grid-area: 3/1;
+  }
+  .desk {
+    display: flex;
+    grid-area: 2/2/4/3;
+    flex-direction: column;
+    min-height: 0;
+    border-left: 1px solid #323b35;
+    padding-left: clamp(14px, 2vw, 36px);
+    overflow: auto;
+  }
+  .desk nav {
+    order: -1;
+    margin-top: 12px;
+    border: 0;
+    border-bottom: 1px solid #343a35;
+  }
+  .desk .panel {
+    max-height: none;
+    flex: 0 0 auto;
+  }
+  .shelf {
+    display: block;
+    margin-top: 20px;
+  }
+  .shelf > div {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .shelf button {
+    padding: 4px;
+    background: #171d19;
+    border-radius: 9px;
+    font-size: 11px;
+    border: 1px solid #29302a;
+  }
+  .shelf img {
+    display: block;
+    height: 60px;
+    width: 100%;
+    object-fit: cover;
+    object-position: 50% 25%;
+    border-radius: 6px;
+    margin-bottom: 4px;
+  }
+  .shelf button[aria-pressed="true"] {
+    border-color: var(--accent);
+  }
+  .desk .name strong {
+    font-size: 26px;
+  }
+  .open .folio {
+    padding: 18px 0;
+  }
+  .desk > * {
+    flex-shrink: 0;
+  }
+}

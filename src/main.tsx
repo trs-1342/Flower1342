@@ -5,10 +5,14 @@ import { list } from "./botany";
 import { melody } from "./music";
 import { classic } from "./edition";
 import "./style.css";
-const styles = ["thread", "natural", "crystal", "opal", "porcelain", "nebula"],
-  papers = ["ink", "cream", "blush", "letter", "atlas", "arch"],
-  shapes = ["ticket", "soft", "square"];
+import { styles, papers, compact, params, occasions, greeting } from "./gifts";
+const shapes = ["ticket", "soft", "square"];
 const base = {
+  wind: 0,
+  grass: 0,
+  pixels: 2,
+  occasion: 0,
+  motion: 0,
   flower: classic ? "rose" : "lotus",
   lang: "tr",
   style: classic ? "thread" : "natural",
@@ -25,6 +29,11 @@ const base = {
 };
 type S = typeof base;
 const ranges = {
+  wind: [0, 1],
+  grass: [0, 1],
+  pixels: [1, 6],
+  occasion: [0, 4],
+  motion: [0, 2],
   length: [0.65, 2.1],
   detail: [0.7, 1.4],
   light: [0.5, 1.6],
@@ -32,7 +41,7 @@ const ranges = {
   zoom: [0.58, 2.65],
 };
 function read(): S {
-  const p = new URLSearchParams(location.hash.slice(1, 4001)),
+  const p = params(location.hash),
     s = { ...base };
   const id = location.pathname.split("/")[2];
   if (list.some((f) => f[0] === id)) s.flower = id;
@@ -53,15 +62,12 @@ function read(): S {
   }
   s.name = (p.get("name") || "").slice(0, 36);
   s.note = (p.get("note") || "").slice(0, 80);
+  for (const k of ["grass", "pixels", "occasion", "motion"] as const)
+    s[k] = Math.round(s[k]);
   return s;
 }
 function href(s: S, gift = true) {
-  const p = new URLSearchParams();
-  if (!gift) p.set("draft", "1");
-  for (const [k, v] of Object.entries(s))
-    if (k !== "flower" && v !== "")
-      p.set(k, String(typeof v === "number" ? +v.toFixed(2) : v));
-  return location.origin + "/f/" + s.flower + "/#" + p;
+  return location.origin + "/f/" + s.flower + "/" + compact(s, gift);
 }
 const paths = {
   music: "M9 16V6l10-2v10 M9 16c0 4-6 5-6 2s6-4 6-2 M19 14c0 4-6 5-6 2s6-4 6-2",
@@ -119,7 +125,7 @@ function App() {
     [replay, R] = useState(0),
     [received, L] = useState(
       () =>
-        !new URLSearchParams(location.hash.slice(1)).has("draft") &&
+        !params(location.hash).has("draft") &&
         !!(s.name.trim() || s.note.trim()),
     ),
     [panel, P] = useState(""),
@@ -145,6 +151,9 @@ function App() {
       t("Opal", "Opal"),
       t("Çini", "Porcelain"),
       t("Bulutsu", "Nebula"),
+      t("Piksel", "Pixel"),
+      t("Çizgi Film", "Toon"),
+      t("Prizma", "Prism"),
     ];
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
@@ -169,7 +178,10 @@ function App() {
     const back = () => {
         const r = read();
         S(r);
-        L(!!(r.name.trim() || r.note.trim()));
+        L(
+          !params(location.hash).has("draft") &&
+            !!(r.name.trim() || r.note.trim()),
+        );
         P("");
       },
       resize = () =>
@@ -296,9 +308,12 @@ function App() {
           >
             <I k={playing ? "pause" : "music"} />
           </button>
-          <button className="share" onClick={share}>
+          <button
+            className="share"
+            aria-label={t("Paylaş", "Share")}
+            onClick={() => P("share")}
+          >
             <I k="share" />
-            {t("Paylaş", "Share")}
           </button>
         </div>
       </header>
@@ -324,7 +339,10 @@ function App() {
             focus ? t("Odaktan çık", "Exit focus") : t("Odaklan", "Focus")
           }
           aria-pressed={focus}
-          onClick={() => {F(!focus);if(!focus)R(r=>r+1)}}
+          onClick={() => {
+            F(!focus);
+            if (!focus) R((r) => r + 1);
+          }}
         >
           <svg
             width="20"
@@ -347,254 +365,406 @@ function App() {
         <span className="signature">{styleNames[styles.indexOf(s.style)]}</span>
         <span className="scale">{s.zoom.toFixed(1)}×</span>
       </section>
-      <div className="navigator">
-        <button
-          aria-label={t("Önceki çiçek", "Previous flower")}
-          onClick={() => choose(idx - 1)}
-        >
-          <I k="left" />
-        </button>
-        <button
-          className="name"
-          onClick={() => toggle("flowers")}
-          aria-expanded={panel === "flowers"}
-        >
-          <strong>{title}</strong>
-          <em>{f[3]}</em>
-        </button>
-        <button
-          aria-label={t("Sonraki çiçek", "Next flower")}
-          onClick={() => choose(idx + 1)}
-        >
-          <I k="right" />
-        </button>
-      </div>
-      {(s.name.trim() || s.note.trim()) && (
-        <button
-          className={"dedication " + s.paper + " " + s.shape + " " + s.font}
-          disabled={received}
-          onClick={() => toggle("card")}
-        >
-          <div>
-            <small>{t("İTHAF KARTI", "DEDICATION")}</small>
-            <strong dir="auto">
-              {s.name ||
-                (!s.note
-                  ? t("Bu çiçek kimin için?", "Who is this flower for?")
-                  : "")}
-            </strong>
-            {s.note && <span dir="auto">{s.note}</span>}
-          </div>
-          <aside>
-            <Mark />
-            <small>F · {num}</small>
-          </aside>
-        </button>
-      )}
-      {panel && (
-        <section key={panel} className="panel">
-          <div className="pt">
-            <small>{labels[panel]}</small>
-            <button aria-label={t("Kapat", "Close")} onClick={() => P("")}>
-              ×
-            </button>
-          </div>
-          {panel === "flowers" && (
-            <div className="options">
+      <div className="desk">
+        <div className="navigator">
+          <button
+            aria-label={t("Önceki çiçek", "Previous flower")}
+            onClick={() => choose(idx - 1)}
+          >
+            <I k="left" />
+          </button>
+          <button
+            className="name"
+            onClick={() => toggle("flowers")}
+            aria-expanded={panel === "flowers"}
+          >
+            <strong>{title}</strong>
+            <em>{f[3]}</em>
+          </button>
+          <button
+            aria-label={t("Sonraki çiçek", "Next flower")}
+            onClick={() => choose(idx + 1)}
+          >
+            <I k="right" />
+          </button>
+        </div>
+        {(s.name.trim() || s.note.trim()) && (
+          <button
+            className={"dedication " + s.paper + " " + s.shape + " " + s.font}
+            disabled={received}
+            onClick={() => toggle("card")}
+          >
+            <div>
+              <small>
+                {s.occasion
+                  ? t(occasions[s.occasion][0], occasions[s.occasion][1])
+                  : t("İTHAF KARTI", "DEDICATION")}
+              </small>
+              <strong dir="auto">
+                {s.name ||
+                  (!s.note
+                    ? t("Bu çiçek kimin için?", "Who is this flower for?")
+                    : "")}
+              </strong>
+              {s.note && <span dir="auto">{s.note}</span>}
+            </div>
+            <aside>
+              {s.occasion ? <b>{occasions[s.occasion][4]}</b> : <Mark />}
+              <small>F · {num}</small>
+            </aside>
+          </button>
+        )}
+        {!panel && (
+          <section className="shelf">
+            <small>{labels.flowers}</small>
+            <div>
               {list.map((x, i) => (
                 <button
                   key={x[0]}
-                  aria-pressed={idx === i}
-                  onClick={() => {
-                    choose(i);
-                    P("");
-                  }}
+                  aria-pressed={i === idx}
+                  onClick={() => choose(i)}
                 >
+                  <img src={"/plates/" + x[0] + ".jpg"} alt="" />
                   {t(x[1], x[2])}
                 </button>
               ))}
             </div>
-          )}
-          {panel === "layers" && (
-            <div className="options">
-              {styles.map((x, i) => (
-                <button
-                  key={x}
-                  aria-pressed={s.style === x}
-                  onClick={() => change({ style: x })}
-                >
-                  {styleNames[i]}
-                </button>
-              ))}
-            </div>
-          )}
-          {panel === "card" && (
-            <>
-              <input
-                aria-label={t("İsim", "Name")}
-                placeholder={t("İsim", "Name")}
-                maxLength={36}
-                value={s.name}
-                onChange={(e) => change({ name: e.target.value })}
-              />
-              <input
-                aria-label={t("Not", "Note")}
-                placeholder={t("Kısa bir not…", "A little note…")}
-                maxLength={80}
-                value={s.note}
-                onChange={(e) => change({ note: e.target.value })}
-              />
-              <div className="fields">
-                {fields("paper", t("Kâğıt", "Paper"), papers, [
-                  t("Gece", "Night"),
-                  t("Krem", "Ivory"),
-                  t("Gül", "Blush"),
-                  t("Mektup", "Letter"),
-                  t("Yıldız Haritası", "Star Atlas"),
-                  t("Herbaryum", "Herbarium"),
-                ])}
-                {fields("shape", t("Biçim", "Shape"), shapes, [
-                  t("Bilet", "Ticket"),
-                  t("Oval", "Oval"),
-                  t("Köşeli", "Square"),
-                ])}
-                {fields(
-                  "font",
-                  t("Yazı", "Type"),
-                  ["serif", "sans"],
-                  ["Serif", "Sans"],
-                )}
-              </div>
-              <button
-                onClick={() => {
-                  change({ name: "", note: "" });
-                  P("");
-                }}
-              >
-                {t("Kartı kaldır", "Remove card")}
+          </section>
+        )}
+        {panel && (
+          <section key={panel} className="panel">
+            <div className="pt">
+              <small>{labels[panel]}</small>
+              <button aria-label={t("Kapat", "Close")} onClick={() => P("")}>
+                ×
               </button>
-              <p>
-                {t(
-                  "Bağlantıyı alan herkes kartını okuyabilir.",
-                  "Anyone with the link can read your card.",
-                )}
-              </p>
-            </>
-          )}
-          {panel === "tune" && (
-            <>
-              {!received && (
-                <div className="options">
-                  <button onClick={() => P("card")}>
-                    {s.name || s.note
-                      ? t("Kartı düzenle", "Edit card")
-                      : t("Kart ekle", "Add card")}
+            </div>
+            {panel === "flowers" && (
+              <div className="options">
+                {list.map((x, i) => (
+                  <button
+                    key={x[0]}
+                    aria-pressed={idx === i}
+                    onClick={() => {
+                      choose(i);
+                      P("");
+                    }}
+                  >
+                    {t(x[1], x[2])}
                   </button>
-                </div>
-              )}
-              {(["length", "zoom", "light", "speed", "detail"] as const).map(
-                (k, i) => (
-                  <label className="range" key={k}>
-                    {
-                      [
-                        t("Sap boyu", "Stem"),
-                        t("Ölçek", "Zoom"),
-                        t("Işık", "Light"),
-                        t("Dönüş", "Spin"),
-                        t("Detay", "Detail"),
-                      ][i]
-                    }
+                ))}
+              </div>
+            )}
+            {panel === "layers" && (
+              <div className="options">
+                {styles.map((x, i) => (
+                  <button
+                    key={x}
+                    aria-pressed={s.style === x}
+                    onClick={() => change({ style: x })}
+                  >
+                    {styleNames[i]}
+                  </button>
+                ))}
+              </div>
+            )}
+            {panel === "layers" && (
+              <>
+                {s.style === "pixel" && (
+                  <label>
+                    {t("Piksel çözünürlüğü", "Pixel resolution")} ·{" "}
+                    {[48, 80, 128, 240, 480, 2048][s.pixels - 1]} px
                     <input
                       type="range"
-                      min={ranges[k][0]}
-                      max={ranges[k][1]}
-                      step={k === "zoom" ? 0.01 : 0.05}
-                      value={s[k]}
-                      onChange={(e) => change({ [k]: +e.target.value })}
+                      min="1"
+                      max="6"
+                      value={s.pixels}
+                      onChange={(e) => change({ pixels: +e.target.value })}
                     />
-                    {s[k].toFixed(2)}
+                    <small>
+                      {t(
+                        "6. seviye telefonu yavaşlatabilir.",
+                        "Level 6 may slow down your phone.",
+                      )}
+                    </small>
                   </label>
-                ),
-              )}
-              <div className="options">
+                )}
+                <label className="range">
+                  {t("Rüzgâr", "Wind")}
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step=".05"
+                    value={s.wind}
+                    onChange={(e) => change({ wind: +e.target.value })}
+                  />
+                  {Math.round(100 * s.wind)}%
+                </label>
                 <button
-                  onClick={() => {
-                    rotate.current();
-                    change({ zoom: 1 });
-                  }}
+                  aria-pressed={!!s.grass}
+                  onClick={() => change({ grass: 1 - s.grass })}
                 >
-                  {t("Ortala", "Center")}
+                  {t("Çim", "Grass")} {s.grass ? "✓" : "+"}
                 </button>
-                <button onClick={() => save.current()}>PNG ↓</button>
-                <button onClick={copy}>
-                  {t("Linki kopyala", "Copy link")}
-                </button>
-              </div>
-              <details
-                onToggle={() =>
-                  J(
-                    JSON.stringify({
-                      length: s.length,
-                      detail: s.detail,
-                      speed: s.speed,
-                      light: s.light,
-                      zoom: s.zoom,
-                    }),
-                  )
-                }
-              >
-                <summary>JSON</summary>
-                <textarea
-                  aria-label="JSON"
-                  value={json}
-                  onChange={(e) => J(e.target.value)}
+                <label>
+                  {t("Açılış", "Opening")}
+                  <select
+                    value={s.motion}
+                    onChange={(e) => {
+                      change({ motion: +e.target.value });
+                      R((r) => r + 1);
+                    }}
+                  >
+                    {[
+                      t("Tomurcuk", "Bud"),
+                      t("Sarmal", "Spiral"),
+                      t("Dalga", "Ripple"),
+                    ].map((x, i) => (
+                      <option key={i} value={i}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            {panel === "card" && (
+              <>
+                <label>
+                  {t("Kutlama", "Occasion")}
+                  <select
+                    value={s.occasion}
+                    onChange={(e) => {
+                      const o = +e.target.value;
+                      change({
+                        occasion: o,
+                        paper: ["ink", "confetti", "rings", "heart", "arch"][o],
+                        note:
+                          !s.note ||
+                          occasions.some((x) => x.slice(2, 4).includes(s.note))
+                            ? greeting(o, s.lang)
+                            : s.note,
+                      });
+                    }}
+                  >
+                    {occasions.map(([a, b], i) => (
+                      <option key={i} value={i}>
+                        {t(a, b)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <input
+                  aria-label={t("İsim", "Name")}
+                  placeholder={t("İsim", "Name")}
+                  maxLength={36}
+                  value={s.name}
+                  onChange={(e) => change({ name: e.target.value })}
                 />
+                <input
+                  aria-label={t("Not", "Note")}
+                  placeholder={t("Kısa bir not…", "A little note…")}
+                  maxLength={80}
+                  value={s.note}
+                  onChange={(e) => change({ note: e.target.value })}
+                />
+                <div className="fields">
+                  {fields("paper", t("Kâğıt", "Paper"), papers, [
+                    t("Gece", "Night"),
+                    t("Krem", "Ivory"),
+                    t("Gül", "Blush"),
+                    t("Mektup", "Letter"),
+                    t("Yıldız Haritası", "Star Atlas"),
+                    t("Herbaryum", "Herbarium"),
+                    t("Konfeti", "Confetti"),
+                    t("Halkalar", "Rings"),
+                    t("Kalp", "Heart"),
+                  ])}
+                  {fields("shape", t("Biçim", "Shape"), shapes, [
+                    t("Bilet", "Ticket"),
+                    t("Oval", "Oval"),
+                    t("Köşeli", "Square"),
+                  ])}
+                  {fields(
+                    "font",
+                    t("Yazı", "Type"),
+                    ["serif", "sans"],
+                    ["Serif", "Sans"],
+                  )}
+                </div>
                 <button
                   onClick={() => {
-                    try {
-                      const x = JSON.parse(json),
-                        patch: Partial<S> = {};
-                      for (const [k, [a, b]] of Object.entries(ranges)) {
-                        if (!Number.isFinite(x[k]) || x[k] < a || x[k] > b)
-                          throw Error();
-                        Object.assign(patch, { [k]: x[k] });
-                      }
-                      change(patch);
-                    } catch {
-                      M(t("Değerleri kontrol et", "Check the values"));
-                    }
+                    change({ name: "", note: "", occasion: 0 });
+                    P("");
                   }}
                 >
-                  {t("Uygula", "Apply")}
+                  {t("Kartı kaldır", "Remove card")}
                 </button>
-              </details>
-            </>
-          )}
-          {panel === "share" && (
-            <>
-              <input
-                readOnly
-                aria-label={labels.share}
-                value={href(s)}
-                onFocus={(e) => e.target.select()}
-              />
-              <button onClick={copy}>{t("Kopyala", "Copy")}</button>
-            </>
-          )}
-        </section>
-      )}
-      <nav>
-        {(["layers", "tune"] as const).map((k) => (
-          <button key={k} aria-expanded={panel === k} onClick={() => toggle(k)}>
-            <I k={k} />
-            {labels[k]}
+                <p>
+                  {t(
+                    "Bağlantıyı alan herkes kartını okuyabilir.",
+                    "Anyone with the link can read your card.",
+                  )}
+                </p>
+              </>
+            )}
+            {panel === "tune" && (
+              <>
+                {!received && (
+                  <div className="options">
+                    <button onClick={() => P("card")}>
+                      {s.name || s.note
+                        ? t("Kartı düzenle", "Edit card")
+                        : t("Kart ekle", "Add card")}
+                    </button>
+                  </div>
+                )}
+                {(["length", "zoom", "light", "speed", "detail"] as const).map(
+                  (k, i) => (
+                    <label className="range" key={k}>
+                      {
+                        [
+                          t("Sap boyu", "Stem"),
+                          t("Ölçek", "Zoom"),
+                          t("Işık", "Light"),
+                          t("Dönüş", "Spin"),
+                          t("Detay", "Detail"),
+                        ][i]
+                      }
+                      <input
+                        type="range"
+                        min={ranges[k][0]}
+                        max={ranges[k][1]}
+                        step={k === "zoom" ? 0.01 : 0.05}
+                        value={s[k]}
+                        onChange={(e) => change({ [k]: +e.target.value })}
+                      />
+                      {s[k].toFixed(2)}
+                    </label>
+                  ),
+                )}
+                <div className="options">
+                  <button
+                    onClick={() => {
+                      rotate.current();
+                      change({ zoom: 1 });
+                    }}
+                  >
+                    {t("Ortala", "Center")}
+                  </button>
+                  <button onClick={() => save.current()}>PNG ↓</button>
+                  <button onClick={copy}>
+                    {t("Linki kopyala", "Copy link")}
+                  </button>
+                </div>
+                <details
+                  onToggle={() =>
+                    J(
+                      JSON.stringify({
+                        length: s.length,
+                        detail: s.detail,
+                        speed: s.speed,
+                        light: s.light,
+                        zoom: s.zoom,
+                      }),
+                    )
+                  }
+                >
+                  <summary>JSON</summary>
+                  <textarea
+                    aria-label="JSON"
+                    value={json}
+                    onChange={(e) => J(e.target.value)}
+                  />
+                  <button
+                    onClick={() => {
+                      try {
+                        const x = JSON.parse(json),
+                          patch: Partial<S> = {};
+                        for (const [k, [a, b]] of Object.entries(ranges)) {
+                          if (
+                            ![
+                              "length",
+                              "detail",
+                              "speed",
+                              "light",
+                              "zoom",
+                            ].includes(k)
+                          )
+                            continue;
+                          if (!Number.isFinite(x[k]) || x[k] < a || x[k] > b)
+                            throw Error();
+                          Object.assign(patch, { [k]: x[k] });
+                        }
+                        change(patch);
+                      } catch {
+                        M(t("Değerleri kontrol et", "Check the values"));
+                      }
+                    }}
+                  >
+                    {t("Uygula", "Apply")}
+                  </button>
+                </details>
+              </>
+            )}
+            {panel === "share" && (
+              <>
+                <input
+                  readOnly
+                  aria-label={labels.share}
+                  value={href(s)}
+                  onFocus={(e) => e.target.select()}
+                />
+                <button onClick={copy}>{t("Kopyala", "Copy")}</button>
+                {typeof navigator.share === "function" && (
+                  <button aria-label={t("Gönder", "Send")} onClick={share}>
+                    <I k="share" />
+                  </button>
+                )}
+                <p>
+                  <a
+                    href={href({
+                      ...base,
+                      lang: s.lang,
+                      flower: "daisy",
+                      speed: 0.65,
+                      occasion: 1,
+                      paper: "confetti",
+                      name: "Deniz",
+                      note: greeting(1, s.lang),
+                    })}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t(
+                      "Örnek doğum günü kartını aç",
+                      "Open a sample birthday card",
+                    )}{" "}
+                    ↗
+                  </a>
+                </p>
+              </>
+            )}
+          </section>
+        )}
+        <nav>
+          {(["layers", "tune"] as const).map((k) => (
+            <button
+              key={k}
+              aria-expanded={panel === k}
+              onClick={() => toggle(k)}
+            >
+              <I k={k} />
+              {labels[k]}
+            </button>
+          ))}
+          <button onClick={() => R((r) => r + 1)}>
+            <span aria-hidden="true">↻</span>
+            {t("Büyüt", "Bloom")}
           </button>
-        ))}
-        <button onClick={() => R((r) => r + 1)}>
-          <span aria-hidden="true">↻</span>
-          {t("Büyüt", "Bloom")}
-        </button>
-      </nav>
+        </nav>
+      </div>
       {msg && <output role="status">{msg}</output>}
     </main>
   );
