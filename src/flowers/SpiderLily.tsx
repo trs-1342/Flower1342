@@ -1,0 +1,2 @@
+import {garden,petal,stem,TAU,center} from './math';
+export default function SpiderLily(d:number){const g=garden();stem(g,[0,.65,0],[0,-1.6,0],d);for(let i=0;i<12;i++){const a=i*TAU/12;petal(g,[0,.65,0],a,.82,.075,.48,.28,'#f03b59',d,i+12);for(let j=0;j<2;j++){const angle=a+j*.13;let prev:[number,number,number]=[0,.65,0];for(let k=1;k<=40;k++){const t=k/40;const p:[number,number,number]=[Math.cos(angle)*1.13*t,.65+1.02*Math.sin(t*1.9),Math.sin(angle)*1.13*t];g.line(prev,p,'#ff7181');if(k%2===0)g.point(p,'#ff8591');prev=p}center(g,prev,.035,16,'#ffd3b0',i+j)}}return g}

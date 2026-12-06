@@ -1,0 +1,2 @@
+import {garden,petal,stem,center,TAU} from './math';
+export default function Hydrangea(d:number){const g=garden();stem(g,[0,.55,0],[0,-1.6,0],d);for(let i=0;i<36;i++){const a=i*2.39996323,t=(i+.5)/36,r=.78*Math.sqrt(t),o:[number,number,number]=[r*Math.cos(a),.67+.76*Math.sqrt(1-t),r*Math.sin(a)];g.line([0,.55,0],o,'#557d85');for(let j=0;j<4;j++)petal(g,o,j*TAU/4+a,.23,.10,.07,.025,['#8fcdfb','#b0b3ff','#d4abed'][i%3],Math.max(10,Math.round(d*.18)),i*10+j);center(g,o,.034,15,'#e8eaff',i)}return g}

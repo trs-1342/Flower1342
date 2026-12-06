@@ -1,0 +1,2 @@
+import {garden,petal,stem,center,TAU} from './math';
+export default function Sunflower(d:number){const g=garden();stem(g,[0,.6,0],[0,-1.6,0],d);for(let layer=0;layer<2;layer++)for(let i=0;i<18;i++){const a=i*TAU/18+layer*.17;petal(g,[.29*Math.cos(a),.58+layer*.03,.29*Math.sin(a)],a,.79-layer*.13,.14,.04+layer*.06,-.12,layer?'#ffd765':'#e9a62b',Math.round(d*.7),i+layer*50)}center(g,[0,.65,0],.39,d*9,'#a26a3d');center(g,[0,.7,0],.34,d*3,'#f1b75b',80);return g}

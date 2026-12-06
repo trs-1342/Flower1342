@@ -1,0 +1,2 @@
+import {garden,petal,stem,center,TAU} from './math';
+export default function Lily(d:number){const g=garden();stem(g,[0,.55,0],[0,-1.6,0],d);for(let i=0;i<6;i++){const a=i*TAU/6;petal(g,[0,.55,0],a,1.1,.24,.35,.28,i%2?'#f5c7de':'#fff0e6',d*3,i+8);const tip:[number,number,number]=[.21*Math.cos(a),1.39,.21*Math.sin(a)];g.line([0,.58,0],tip,'#e6ce9b');center(g,tip,.055,Math.round(d*.25),'#e9a24f',i)}return g}

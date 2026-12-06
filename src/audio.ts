@@ -1,0 +1,3 @@
+// A quiet, original generative soundscape. No external tracks or samples.
+export function soundscape(){const c=new AudioContext(),gain=c.createGain();gain.gain.value=.065;gain.connect(c.destination);const tones=[130.81,164.81,196,261.63,293.66,329.63,392,523.25];let i=0;
+ const note=()=>{const o=c.createOscillator(),a=c.createGain(),t=c.currentTime;o.type='sine';o.frequency.value=tones[[0,4,2,5,1,6,3,7][i++%8]];a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(.18,t+.16);a.gain.exponentialRampToValueAtTime(.0001,t+3.2);o.connect(a);a.connect(gain);o.start();o.stop(t+3.3)};note();const timer=setInterval(note,1200);return()=>{clearInterval(timer);void c.close()}}

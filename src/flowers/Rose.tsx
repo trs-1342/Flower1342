@@ -1,0 +1,2 @@
+import {garden,petal,stem,center,TAU} from './math';
+export default function Rose(d:number){const g=garden();stem(g,[0,.65,0],[0,-1.6,0],d);const palette=['#ff87a7','#ff557e','#d93160','#a5204f'];for(let layer=0;layer<4;layer++){const n=5+layer*2;for(let i=0;i<n;i++)petal(g,[0,.68-layer*.073,0],i*TAU/n+layer*.58,.28+layer*.205,.16+layer*.09,.57-layer*.17,.22,palette[layer],d,100+layer*20+i)}center(g,[0,.86,0],.14,d,'#ffb0ba');return g}

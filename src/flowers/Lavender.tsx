@@ -1,0 +1,2 @@
+import {garden,petal,stem,TAU} from './math';
+export default function Lavender(d:number){const g=garden();for(let s=0;s<3;s++){const x=(s-1)*.34,z=s===1?.13:-.04,top=1.55-Math.abs(s-1)*.36;stem(g,[x,top,z],[(s-1)*.12,-1.6,0],d,s+17);for(let k=0;k<10;k++){const y=top-k*.13;const r=.12+.09*Math.sin(k/10*Math.PI);for(let i=0;i<5;i++)petal(g,[x,y,z],i*TAU/5+k*.7,r,.065,.10,.055,k%2?'#a98cf3':'#c1a4ff',Math.max(12,Math.round(d*.16)),s*1000+k*20+i)}}return g}
