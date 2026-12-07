@@ -6,6 +6,7 @@ import { melody } from "./music";
 import { classic } from "./edition";
 import "./style.css";
 import { styles, papers, compact, params, occasions, greeting } from "./gifts";
+import qrcode from "qrcode-generator";
 const shapes = ["ticket", "soft", "square"];
 const base = {
   wind: 0,
@@ -13,6 +14,8 @@ const base = {
   pixels: 2,
   occasion: 0,
   motion: 0,
+  view: 0,
+  seal: 1,
   flower: classic ? "rose" : "lotus",
   lang: "tr",
   style: classic ? "thread" : "natural",
@@ -34,6 +37,8 @@ const ranges = {
   pixels: [1, 6],
   occasion: [0, 4],
   motion: [0, 2],
+  view: [0, 5],
+  seal: [0, 1],
   length: [0.65, 2.1],
   detail: [0.7, 1.4],
   light: [0.5, 1.6],
@@ -62,9 +67,28 @@ function read(): S {
   }
   s.name = (p.get("name") || "").slice(0, 36);
   s.note = (p.get("note") || "").slice(0, 80);
-  for (const k of ["grass", "pixels", "occasion", "motion"] as const)
+  // Links made before sealed cards existed open as they always did.
+  if (location.hash.length > 1 && !p.has("seal")) s.seal = 0;
+  for (const k of [
+    "grass",
+    "pixels",
+    "occasion",
+    "motion",
+    "view",
+    "seal",
+  ] as const)
     s[k] = Math.round(s[k]);
   return s;
+}
+function qr(url: string) {
+  try {
+    const q = qrcode(0, "M");
+    q.addData(url);
+    q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  } catch {
+    return "";
+  }
 }
 function href(s: S, gift = true) {
   return location.origin + "/f/" + s.flower + "/" + compact(s, gift);
@@ -129,6 +153,7 @@ function App() {
         !!(s.name.trim() || s.note.trim()),
     ),
     [panel, P] = useState(""),
+    [opened, O] = useState(false),
     [playing, A] = useState(false),
     [msg, M] = useState(""),
     [json, J] = useState("");
@@ -182,6 +207,7 @@ function App() {
           !params(location.hash).has("draft") &&
             !!(r.name.trim() || r.note.trim()),
         );
+        O(false);
         P("");
       },
       resize = () =>
@@ -233,7 +259,13 @@ function App() {
       return;
     }
     try {
-      await navigator.share({ title, url: href(s) });
+      await navigator.share({
+        title,
+        text: s.name || s.note
+          ? t("Sana bir çiçek ve bir not var.", "A flower and a note for you.")
+          : t("Sana bir çiçek var.", "A flower for you."),
+        url: href(s),
+      });
     } catch (e) {
       if ((e as Error).name !== "AbortError") P("share");
     }
@@ -388,9 +420,34 @@ function App() {
             <I k="right" />
           </button>
         </div>
-        {(s.name.trim() || s.note.trim()) && (
+        {received && !!s.seal && !opened && (s.name.trim() || s.note.trim()) && (
           <button
-            className={"dedication " + s.paper + " " + s.shape + " " + s.font}
+            className={"envelope " + s.paper}
+            onClick={() => {
+              O(true);
+              R((r) => r + 1);
+              navigator.vibrate?.(24);
+            }}
+          >
+            <span className="flap" aria-hidden="true" />
+            <span className="wax" aria-hidden="true">
+              {s.occasion ? occasions[s.occasion][4] : <Mark />}
+            </span>
+            <strong>{t("Sana bir not var", "A note for you")}</strong>
+            <small>{t("Açmak için dokun", "Tap to open")}</small>
+          </button>
+        )}
+        {(s.name.trim() || s.note.trim()) && !(received && s.seal && !opened) && (
+          <button
+            className={
+              "dedication " +
+              s.paper +
+              " " +
+              s.shape +
+              " " +
+              s.font +
+              (opened ? " unsealed" : "")
+            }
             disabled={received}
             onClick={() => toggle("card")}
           >
@@ -594,6 +651,13 @@ function App() {
                   )}
                 </div>
                 <button
+                  aria-pressed={!!s.seal}
+                  onClick={() => change({ seal: 1 - s.seal })}
+                >
+                  {t("Zarfla gönder", "Seal in an envelope")}{" "}
+                  {s.seal ? "✓" : "+"}
+                </button>
+                <button
                   onClick={() => {
                     change({ name: "", note: "", occasion: 0 });
                     P("");
@@ -603,8 +667,8 @@ function App() {
                 </button>
                 <p>
                   {t(
-                    "Bağlantıyı alan herkes kartını okuyabilir.",
-                    "Anyone with the link can read your card.",
+                    "İsim ve not bağlantıda şifreli görünür, önizlemede okunmaz. Bağlantıyı açan kişi kartı görür.",
+                    "Name and note are scrambled in the link and never show in previews. Whoever opens the link sees the card.",
                   )}
                 </p>
               </>
@@ -620,6 +684,26 @@ function App() {
                     </button>
                   </div>
                 )}
+                <label>
+                  {t("Bakış açısı", "View")}
+                  <select
+                    value={s.view}
+                    onChange={(e) => change({ view: +e.target.value })}
+                  >
+                    {[
+                      t("Serbest", "Free"),
+                      t("Önden", "Front"),
+                      t("Yukarıdan", "Top"),
+                      t("Yandan", "Side"),
+                      t("Alttan", "Below"),
+                      t("Gezinti", "Orbit"),
+                    ].map((x, i) => (
+                      <option key={i} value={i}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 {(["length", "zoom", "light", "speed", "detail"] as const).map(
                   (k, i) => (
                     <label className="range" key={k}>
@@ -648,7 +732,7 @@ function App() {
                   <button
                     onClick={() => {
                       rotate.current();
-                      change({ zoom: 1 });
+                      change({ zoom: 1, view: 0 });
                     }}
                   >
                     {t("Ortala", "Center")}
@@ -717,6 +801,11 @@ function App() {
                   onFocus={(e) => e.target.select()}
                 />
                 <button onClick={copy}>{t("Kopyala", "Copy")}</button>
+                <figure
+                  className="qr"
+                  aria-label={t("Bağlantının QR kodu", "QR code of the link")}
+                  dangerouslySetInnerHTML={{ __html: qr(href(s)) }}
+                />
                 {typeof navigator.share === "function" && (
                   <button aria-label={t("Gönder", "Send")} onClick={share}>
                     <I k="share" />

@@ -556,3 +556,98 @@ nav button > span {
     flex-shrink: 0;
   }
 }
+/* Sealed envelope: the recipient opens the card themselves. */
+.envelope {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 34px 16px 14px;
+  overflow: hidden;
+  color: #e4d7cd;
+  background: linear-gradient(160deg, #3a3330, #262825);
+  border: 1px solid #554c46;
+  border-radius: 10px;
+  cursor: pointer;
+  animation: breathe 3.2s ease-in-out infinite;
+}
+.envelope.cream,
+.envelope.letter,
+.envelope.arch {
+  background: linear-gradient(160deg, #f3ebd8, #e3d6bd);
+  color: #43382d;
+}
+.envelope.blush,
+.envelope.heart {
+  background: linear-gradient(160deg, #ebbec7, #d79aa8);
+  color: #452e36;
+}
+.envelope .flap {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 46px;
+  background: linear-gradient(to bottom right, transparent 49.4%, #8883 50%) left / 50% 100% no-repeat,
+    linear-gradient(to bottom left, transparent 49.4%, #8883 50%) right / 50% 100% no-repeat;
+  transform: scaleY(-1);
+}
+.envelope .wax {
+  position: absolute;
+  top: 18px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 70%, white), var(--accent));
+  color: #fff;
+  font-size: 15px;
+  box-shadow: 0 2px 6px #0006;
+}
+.envelope .wax svg {
+  width: 22px;
+  height: 22px;
+}
+.envelope strong {
+  margin-top: 14px;
+  font: italic 19px Georgia;
+}
+.envelope small {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+@keyframes breathe {
+  50% {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+}
+.unsealed {
+  animation: unseal 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes unseal {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .envelope,
+  .unsealed {
+    animation: none;
+  }
+}
+.qr {
+  margin: 4px 0 0;
+  width: 132px;
+  padding: 6px;
+  background: #fff;
+  border-radius: 8px;
+  line-height: 0;
+}
+.qr svg {
+  width: 100%;
+  height: auto;
+}

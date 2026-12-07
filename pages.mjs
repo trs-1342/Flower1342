@@ -14,7 +14,7 @@ for (const [id, tr, en] of rows) {
     img +
     '"><meta property="og:image:alt" content="' +
     title +
-    '"><meta name="twitter:card" content="summary"><meta name="twitter:image" content="' +
+    '"><meta property="og:description" content="Sana bir çiçek var · A flower for you"><meta name="twitter:card" content="summary"><meta name="twitter:image" content="' +
     img +
     '">';
   fs.mkdirSync("dist/f/" + id, { recursive: true });

@@ -2,3 +2,6 @@ node_modules/
 dist/
 .vercel/
 .env*
+.venv/
+main.bundle
+SHA256SUMS

@@ -11,6 +11,7 @@ export type View = {
   grass: number;
   pixels: number;
   motion: number;
+  view: number;
   length: number;
   replay: number;
   focus: boolean;
@@ -78,6 +79,28 @@ export function Stage({
       oldflower = "",
       lost = false;
     const fingers = new Map<number, number[]>();
+    const TAU = Math.PI * 2;
+    // Camera presets: [azimuth or null to keep, tilt]. 5 is a slow orbit.
+    const views: [number | null, number][] = [
+      [null, 0.33],
+      [0, 0.06],
+      [null, 1.28],
+      [Math.PI / 2, 0.12],
+      [null, -0.78],
+      [null, 0.33],
+    ];
+    let aim: [number | null, number] | null = null,
+      seen = -1,
+      orbit = 0;
+    function look(i: number) {
+      const [a, b] = views[i] ?? views[0];
+      // Turn the short way round to the requested side.
+      aim = [
+        a === null ? null : az + ((((a - az) % TAU) + TAU * 1.5) % TAU) - TAU / 2,
+        b,
+      ];
+      dirty = true;
+    }
     const dist = () => {
       const [a, b] = Array.from(fingers.values());
       return b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
@@ -85,6 +108,7 @@ export function Stage({
     canvas.onpointerdown = (e) => {
       canvas.setPointerCapture(e.pointerId);
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      aim = null;
     };
     canvas.onpointermove = (e) => {
       const p = fingers.get(e.pointerId);
@@ -119,8 +143,28 @@ export function Stage({
     rotate.current = () => {
       az = 0.18;
       tilt = 0.33;
+      aim = null;
       dirty = true;
     };
+    // Keyboard: arrows turn and tilt, + and - zoom (desktop, TV, remotes).
+    const keys = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (/INPUT|SELECT|TEXTAREA/.test(el.tagName) || e.metaKey || e.ctrlKey)
+        return;
+      const step = e.shiftKey ? 0.35 : 0.12;
+      if (e.key === "ArrowLeft") az -= step;
+      else if (e.key === "ArrowRight") az += step;
+      else if (e.key === "ArrowUp") tilt = Math.min(1.5, tilt + step);
+      else if (e.key === "ArrowDown") tilt = Math.max(-1.45, tilt - step);
+      else if (e.key === "+" || e.key === "=")
+        return setZoom(state.current.zoom * 1.12);
+      else if (e.key === "-") return setZoom(state.current.zoom / 1.12);
+      else return;
+      e.preventDefault();
+      aim = null;
+      dirty = true;
+    };
+    window.addEventListener("keydown", keys);
     const breeze = new Breeze();
     let grassStart = Infinity,
       buffer = "";
@@ -434,8 +478,31 @@ export function Stage({
       last = t;
       const s = state.current,
         now = JSON.stringify(s);
+      if (s.view !== seen) {
+        if (seen >= 0 || s.view) look(s.view);
+        seen = s.view;
+      }
       if (!fingers.size && s.speed) {
         az += s.speed * 0.16 * dt;
+        if (aim && aim[0] !== null) aim[0] += s.speed * 0.16 * dt;
+        dirty = true;
+      }
+      if (!aim && s.view === 5 && !fingers.size) look(5);
+      if (aim && !fingers.size) {
+        const k = reduced.matches ? 1 : Math.min(1, dt * 3.2);
+        if (s.view === 5) {
+          orbit += dt;
+          aim[1] = 0.42 + 0.55 * Math.sin(orbit * 0.35);
+          az += (0.18 + 0.12 * Math.sin(orbit * 0.21)) * dt;
+        }
+        if (aim[0] !== null) az += (aim[0] - az) * k;
+        tilt += (aim[1] - tilt) * k;
+        if (
+          s.view !== 5 &&
+          Math.abs(aim[1] - tilt) < 0.002 &&
+          (aim[0] === null || Math.abs(aim[0] - az) < 0.002)
+        )
+          aim = null;
         dirty = true;
       }
       breeze.step(dt, reduced.matches ? 0 : s.wind);
@@ -464,6 +531,7 @@ export function Stage({
     };
     return () => {
       cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", keys);
       ro.disconnect();
       clear();
       gl?.dispose();
