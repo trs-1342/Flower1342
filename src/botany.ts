@@ -25,6 +25,7 @@ export const list = [
   ["dahlia", "Yıldız Çiçeği", "Dahlia", "Dahlia pinnata", "#ff9862"],
   ["violet", "Menekşe", "Violet", "Viola odorata", "#9873e6"],
   ["daisy", "Papatya", "Daisy", "Leucanthemum vulgare", "#fff1d8"],
+  ["orchid", "Orkide", "Orchid", "Phalaenopsis", "#d98acb"],
   ["mixed", "Kır Buketi", "Mixed Bouquet", "Florilegium", "#ebafbc"],
 ];
 export type V = [number, number, number];
@@ -333,6 +334,18 @@ export function grow(id: string, quality: number, length = 1): Mesh {
         bead([0, 0.42, 0], 0.072, gold);
         break;
       }
+      case "orchid": {
+        // Three sepals, two broad lateral petals and a distinct labellum.
+        for (const a of [-PI / 2, PI / 6, 5 * PI / 6])
+          blade(top, a, 0.91, 0.08, 0.23, 0.08, "#e7a5db", 0.04, 0.48, 0);
+        for (const a of [-0.28, PI + 0.28])
+          blade(top, a, 0.98, 0.14, 0.43, 0.12, "#d98acb", 0.08, 0.36, 0);
+        blade(top, PI / 2, 0.53, 0.32, 0.22, 0.12, "#a72c83", 0.04, 0.48, 0);
+        for (const a of [0.85, 2.29])
+          blade([0, 0.46, 0.13], a, 0.27, 0.24, 0.09, 0.06, "#f4c4e9");
+        bead([0, 0.57, 0.13], 0.09, "#fff1b8");
+        break;
+      }
       case "daisy":
         ring(top, 21, 1.02, -0.08, 0.087, 0.1, "#fff9ec", 0, 0.03, 0.39, 0.04);
         for (let j = 0; j < 90; j++) {
@@ -360,8 +373,8 @@ export function grow(id: string, quality: number, length = 1): Mesh {
         }
         break;
     }
-    if (key === "violet" || key === "daisy") {
-      const a = key === "violet" ? 1.18 : 0.79;
+    if (key === "violet" || key === "daisy" || key === "orchid") {
+      const a = key === "orchid" ? 1.35 : key === "violet" ? 1.18 : 0.79;
       for (let j = head; j < m.p.length; j++) {
         const p = m.p[j],
           y = p[1] - 0.36,
